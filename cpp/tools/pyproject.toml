@@ -1,0 +1,17 @@
+[project]
+name = "audio-decider-cpp-tools"
+version = "0.1.0"
+requires-python = ">=3.13"
+# Same torch/torchaudio as train/, plus the ONNX exporter.
+dependencies = [
+    "numpy>=2.5.5",
+    "torch>=2.16.0",
+    "torchaudio>=2.11.1",
+    "onnx",
+    "onnxscript",
+    "cmake>=4.5.1",
+    "rapidfuzz>=4.0.1",
+]
+
+[tool.uv]
+package = false

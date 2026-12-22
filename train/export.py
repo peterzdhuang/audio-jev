@@ -10,10 +10,9 @@ Then softmax over [options, none] gives the calibrated confidences directly.
 Writes (same names and shapes as cpp/tools/export_random.py, plus none_score.onnx):
   sound_encoder.onnx   spectrogram [N, 1, 80, 151] -> sound vectors [N, 128]
   word_encoder.onnx    sound ids   [W, L] int64     -> word vectors  [W, 128]
-  none_score.onnx      sound vectors [N, 128]       -> none score    [N, 1]   (new: C++ does not read it yet)
+  none_score.onnx      sound vectors [N, 128]       -> none score    [N, 1]
   scale.txt            one number
-  random.pt            the folded PyTorch weights. The name is what cpp/tools/check.py reads;
-                       these are the TRAINED weights, not random ones.
+  weights.pt           the folded PyTorch weights, for cpp/tools/check.py.
 """
 
 import json
@@ -49,7 +48,7 @@ def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else STEP3 / "models"
     out.mkdir(parents=True, exist_ok=True)
     m = folded_model(*sys.argv[2:4])
-    torch.save(m.state_dict(), out / "random.pt")
+    torch.save(m.state_dict(), out / "weights.pt")
     spec = m.spec(torch.zeros(1, WINDOW_SAMPLES))
     assert spec.shape[2] == N_MELS
     torch.onnx.export(m.sound, (spec,), out / "sound_encoder.onnx",

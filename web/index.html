@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audio Decider</title>
+<style>
+  body { font: 16px system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+  textarea { width: 100%; font: inherit; }
+  button { font: inherit; padding: .4rem 1rem; margin: .5rem .5rem .5rem 0; }
+  #error { color: #b00020; min-height: 1.4em; }
+  #status { color: #666; font-size: .9em; }
+  .row { display: grid; grid-template-columns: 9rem 1fr 4rem; gap: .5rem; align-items: center; margin: .3rem 0; }
+  .bar { background: #e6e6e6; height: 1.2rem; border-radius: 3px; overflow: hidden; }
+  .fill { background: #3b6fd8; height: 100%; width: 0; transition: width 80ms linear; }
+  .none .fill { background: #888; }
+  .pct { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>Audio Decider</h1>
+<p>Type 2 to 20 one-word options. Press Start and say one word.
+It matches the word you say, not its meaning.</p>
+
+<label for="options">Options (spaces, commas or new lines)</label>
+<textarea id="options" rows="3">wifi billing phone</textarea>
+<button id="start">Start</button>
+<button id="set" disabled>Use these options</button>
+<div id="error" role="alert"></div>
+<div id="bars" aria-live="off"></div>
+<div id="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ws = null, ctx = null, stream = null;
+
+const options = () => $("options").value.split(/[\s,]+/).filter(Boolean);
+const showError = (text) => { $("error").textContent = text; };
+
+function sendOptions() {
+  showError("");
+  ws.send(JSON.stringify({ options: options() }));
+}
+
+// One row per name, in the order the server sends them: the options, then `none`.
+function draw(conf) {
+  const names = Object.keys(conf);
+  const bars = $("bars");
+  if (bars.dataset.names !== names.join("\n")) {
+    bars.dataset.names = names.join("\n");
+    bars.innerHTML = "";
+    for (const name of names) {
+      const row = document.createElement("div");
+      row.className = "row" + (name === "none" ? " none" : "");
+      row.innerHTML = '<span class="name"></span><div class="bar"><div class="fill"></div></div><span class="pct"></span>';
+      row.querySelector(".name").textContent = name;
+      bars.appendChild(row);
+    }
+  }
+  names.forEach((name, i) => {
+    const row = bars.children[i], p = conf[name];
+    row.querySelector(".fill").style.width = (100 * p).toFixed(1) + "%";
+    row.querySelector(".pct").textContent = (100 * p).toFixed(0) + "%";
+  });
+}
+
+async function start() {
+  showError("");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+  } catch (e) {
+    return showError("Could not open the mic: " + e.message);
+  }
+  // Ask the browser for 16 kHz; if it can't connect the mic at that rate, use its own rate
+  // and let the worklet resample.
+  let source;
+  try {
+    ctx = new AudioContext({ sampleRate: 16000 });
+    source = ctx.createMediaStreamSource(stream);
+  } catch (e) {
+    if (ctx) ctx.close();
+    ctx = new AudioContext();
+    source = ctx.createMediaStreamSource(stream);
+  }
+  await ctx.audioWorklet.addModule("worklet.js");
+  const node = new AudioWorkletNode(ctx, "to-16k");
+  source.connect(node);
+
+  ws = new WebSocket(`ws://${location.host}/`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    sendOptions();
+    node.port.onmessage = (e) => { if (ws.readyState === WebSocket.OPEN) ws.send(e.data); };
+    $("set").disabled = false;
+    $("status").textContent = `Listening. Mic at ${ctx.sampleRate} Hz.`;
+  };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.error) showError(msg.error);
+    else if (msg.confidences) draw(msg.confidences);
+  };
+  ws.onclose = () => stop("Disconnected from the server.");
+  $("start").textContent = "Stop";
+}
+
+function stop(note) {
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  if (ctx) ctx.close();
+  stream = ctx = null;
+  $("set").disabled = true;
+  $("start").textContent = "Start";
+  $("status").textContent = typeof note === "string" ? note : "Stopped.";
+}
+
+$("start").onclick = () => (ws ? stop() : start());
+$("set").onclick = sendOptions;
+</script>
+</body>
+</html>
