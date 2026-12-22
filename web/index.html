@@ -8,10 +8,11 @@
   textarea { width: 100%; font: inherit; }
   button { font: inherit; padding: .4rem 1rem; margin: .5rem .5rem .5rem 0; }
   #error { color: #b00020; min-height: 1.4em; }
+  #last { font-weight: 600; min-height: 1.4em; margin-top: .5rem; }
   #status { color: #666; font-size: .9em; }
   .row { display: grid; grid-template-columns: 9rem 1fr 4rem; gap: .5rem; align-items: center; margin: .3rem 0; }
   .bar { background: #e6e6e6; height: 1.2rem; border-radius: 3px; overflow: hidden; }
-  .fill { background: #3b6fd8; height: 100%; width: 0; transition: width 80ms linear; }
+  .fill { background: #3b6fd8; height: 100%; width: 0; transition: width 250ms ease-out; }
   .none .fill { background: #888; }
   .pct { text-align: right; font-variant-numeric: tabular-nums; }
 </style>
@@ -27,6 +28,7 @@ It matches the word you say, not its meaning.</p>
 <button id="set" disabled>Use these options</button>
 <div id="error" role="alert"></div>
 <div id="bars" aria-live="off"></div>
+<div id="last"></div>
 <div id="status"></div>
 
 <script>
@@ -38,8 +40,28 @@ const showError = (text) => { $("error").textContent = text; };
 
 function sendOptions() {
   showError("");
+  held = null; $("last").textContent = "";
   ws.send(JSON.stringify({ options: options() }));
 }
+
+// Display hold: when a word (not `none`) is on top, keep showing that moment for HOLD_MS,
+// so the bars don't vanish ~0.5 s after the word. Live scores keep coming; only the drawing waits.
+const HOLD_MS = 2500;
+let held = null, heldAt = 0;
+function onScores(conf) {
+  const top = Object.keys(conf).reduce((a, b) => (conf[a] >= conf[b] ? a : b));
+  const now = performance.now();
+  const holding = held && now - heldAt < HOLD_MS;
+  if (top !== "none") {
+    // A word is on top: show it, and hold it (a stronger moment of the same word refreshes the hold).
+    if (!holding || conf[top] >= held[top] || top !== heldTop(held)) { held = conf; heldAt = now; }
+    $("last").textContent = `Last word: ${top} (${(100 * conf[top]).toFixed(0)}%)`;
+    draw(held);
+  } else {
+    draw(holding ? held : conf);
+  }
+}
+const heldTop = (c) => Object.keys(c).reduce((a, b) => (c[a] >= c[b] ? a : b));
 
 // One row per name, in the order the server sends them: the options, then `none`.
 function draw(conf) {
@@ -98,7 +120,7 @@ async function start() {
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.error) showError(msg.error);
-    else if (msg.confidences) draw(msg.confidences);
+    else if (msg.confidences) onScores(msg.confidences);
   };
   ws.onclose = () => stop("Disconnected from the server.");
   $("start").textContent = "Stop";
