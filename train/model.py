@@ -1,0 +1,136 @@
+"""The model: spectrogram, sound encoder, word encoder, match.
+
+Picture (spec, "Architecture"):
+
+    1.5 s sound -> spectrogram -> SoundEncoder -> 128 numbers (length 1) --+
+                                                                          +-> cosine x scale -> softmax
+    word -> speech sounds -> WordEncoder ------> 128 numbers (length 1) --+
+
+Both encoders end with a vector of length 1 ("normalized"), so the dot
+product of a sound vector and a word vector is their cosine similarity:
+1 = same direction (a match), 0 = unrelated.
+"""
+
+import math
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import torchaudio
+
+SAMPLE_RATE = 16000
+WINDOW_SAMPLES = 24000      # 1.5 s
+N_MELS = 80                 # pitch bands
+WIN = 400                   # 25 ms
+HOP = 160                   # 10 ms
+EMBED = 128                 # size of the sound and word vectors
+
+# The 39 speech sounds of the CMU dictionary (stress digits removed).
+PHONES = ("AA AE AH AO AW AY B CH D DH EH ER EY F G HH IH IY JH K L M N NG "
+          "OW OY P R S SH T TH UH UW V W Y Z ZH").split()
+PAD = 0                                         # index 0 means "no sound here"
+PHONE_ID = {p: i + 1 for i, p in enumerate(PHONES)}
+
+
+class Spectrogram(nn.Module):
+    """Sound -> log-mel spectrogram. Plain math, nothing is learned.
+
+    In:  [batch, 24000] floats in -1..1
+    Out: [batch, 1, 80, 151]   (1 channel, 80 bands, 151 moments 10 ms apart)
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.mel = torchaudio.transforms.MelSpectrogram(
+            sample_rate=SAMPLE_RATE, n_fft=WIN, win_length=WIN, hop_length=HOP, n_mels=N_MELS)
+
+    def forward(self, wav):
+        x = torch.log(self.mel(wav) + 1e-6)         # loudness on a log scale, like ears
+        # Make each clip mean 0, spread 1, so a loud and a quiet speaker look alike.
+        x = (x - x.mean(dim=(1, 2), keepdim=True)) / (x.std(dim=(1, 2), keepdim=True) + 1e-5)
+        return x.unsqueeze(1)
+
+
+def conv_block(c_in, c_out, stride):
+    """3x3 convolution -> batch norm -> ReLU. stride 2 halves height and width."""
+    return nn.Sequential(
+        nn.Conv2d(c_in, c_out, 3, stride=stride, padding=1, bias=False),
+        nn.BatchNorm2d(c_out),
+        nn.ReLU(inplace=True),
+    )
+
+
+class SoundEncoder(nn.Module):
+    """Spectrogram -> 128 numbers of length 1. A small image-style CNN, about 1.2 M numbers.
+
+    Each stage halves the picture (80x151 -> 40x76 -> 20x38 -> 10x19 -> 5x10) and
+    looks for bigger patterns: bits of sounds first, then whole syllables.
+    """
+
+    def __init__(self):
+        super().__init__()
+        chans = [1, 32, 64, 128, 256]
+        layers = []
+        for c_in, c_out in zip(chans[:-1], chans[1:]):
+            layers += [conv_block(c_in, c_out, stride=2), conv_block(c_out, c_out, stride=1)]
+        self.cnn = nn.Sequential(*layers)
+        self.out = nn.Linear(chans[-1], EMBED)
+
+    def forward(self, spec):
+        x = self.cnn(spec)                  # [batch, 256, 5, 10]
+        x = x.mean(dim=(2, 3))              # average over bands and time -> [batch, 256]
+        return F.normalize(self.out(x), dim=-1)
+
+
+class WordEncoder(nn.Module):
+    """Speech sounds (as numbers) -> 128 numbers of length 1.
+
+    Each sound gets a learned vector of 64 numbers; a 2-layer GRU (a small
+    network that reads a sequence in order) reads them both ways, and we
+    average its outputs over the real sounds.
+    In: [words, max_len] sound ids, 0 = padding.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.embed = nn.Embedding(len(PHONES) + 1, 64, padding_idx=PAD)
+        self.gru = nn.GRU(64, 128, num_layers=2, batch_first=True, bidirectional=True)
+        self.out = nn.Linear(256, EMBED)
+
+    def forward(self, ids):
+        mask = (ids != PAD).unsqueeze(-1).float()       # 1 where there is a sound
+        h, _ = self.gru(self.embed(ids))                # [words, len, 256]
+        h = (h * mask).sum(1) / mask.sum(1)             # average over real sounds
+        return F.normalize(self.out(h), dim=-1)
+
+
+class Matcher(nn.Module):
+    """The whole model. scores = cosine(sound, word) x scale; softmax gives confidences."""
+
+    def __init__(self):
+        super().__init__()
+        self.spec = Spectrogram()
+        self.sound = SoundEncoder()
+        self.word = WordEncoder()
+        # Cosines are in -1..1; softmax needs a wider range, so we learn a multiplier.
+        # We store its log so it stays positive. Starts at 10.
+        self.log_scale = nn.Parameter(torch.tensor(math.log(10.0)))
+
+    def scores(self, wav, word_ids):
+        """wav [B, 24000], word_ids [W, L] -> scores [B, W]. Softmax over W = confidences."""
+        s = self.sound(self.spec(wav))
+        w = self.word(word_ids)
+        return s @ w.T * self.log_scale.exp().clamp(max=100)
+
+
+def phones_to_ids(sounds: list[list[str]]) -> torch.Tensor:
+    """[['F','OW','N'], ...] -> padded tensor of ids, one row per word."""
+    longest = max(len(s) for s in sounds)
+    out = torch.full((len(sounds), longest), PAD, dtype=torch.long)
+    for i, s in enumerate(sounds):
+        out[i, : len(s)] = torch.tensor([PHONE_ID[p] for p in s])
+    return out
+
+
+def count_params(m: nn.Module) -> int:
+    return sum(p.numel() for p in m.parameters())

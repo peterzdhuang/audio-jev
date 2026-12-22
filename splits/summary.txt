@@ -1,0 +1,5 @@
+speakers: 52779  group1=42201 group2=5237 group3=5341
+words with clips: 38150
+words in CMU dict: 33844  skipped (not in dict): 4306  clips skipped: 59152
+hidden: tune=250 test_b=502  (pool of eligible words: 7247)
+known words: 33092

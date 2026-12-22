@@ -1,0 +1,9 @@
+[project]
+name = "audio-decider-train"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy>=2.5.5",
+    "torch>=2.16.0",
+    "torchaudio>=2.11.1",
+]
