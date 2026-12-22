@@ -1,0 +1,11 @@
+{"clips": 31964, "speakers": 2796, "words": 2000, "right_on_top": 0.9863, "ci95": [0.9832, 0.9889], "scale": 49.31}
+said 'via' -> via 1.00, amount 0.00, tried 0.00, worked 0.00  (right)
+said 'fatima' -> fatima 1.00, human 0.00, see 0.00, species 0.00  (right)
+said 'hope' -> hope 1.00, culture 0.00, horses 0.00, length 0.00  (right)
+said 'mountain' -> mountain 1.00, vehicles 0.00, families 0.00, stadium 0.00  (right)
+said 'famous' -> famous 0.96, silence 0.04, via 0.00, worth 0.00  (right)
+said 'memory' -> memory 1.00, man 0.00, ran 0.00, background 0.00  (right)
+said 'law' -> hour 0.95, ran 0.04, law 0.00, older 0.00  (WRONG)
+said 'completed' -> bridge 0.58, roads 0.18, wooden 0.13, prince 0.04  (WRONG)
+said 'unable' -> dreams 0.75, annual 0.11, milk 0.06, pretty 0.03  (WRONG)
+said 'spot' -> part 0.69, spot 0.31, guard 0.00, past 0.00  (WRONG)

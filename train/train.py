@@ -1,6 +1,6 @@
 """Step 1 training: teach both encoders to match a clip to its word.
 
-Run:  uv run python -I train.py
+Run:  uv run python train.py
 
 Each step:
   1. Take a batch of 1 s training clips.

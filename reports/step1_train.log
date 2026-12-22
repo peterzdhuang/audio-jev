@@ -1,0 +1,101 @@
+device mps  train clips 339887  words 2000
+params: sound encoder 1,205,536  word encoder 480,896
+  epoch 0 step 0/1327 loss 7.729
+  epoch 0 step 200/1327 loss 4.826
+  epoch 0 step 400/1327 loss 3.695
+  epoch 0 step 600/1327 loss 3.147
+  epoch 0 step 800/1327 loss 2.349
+  epoch 0 step 1000/1327 loss 2.461
+  epoch 0 step 1200/1327 loss 2.426
+/Users/peterhuang/.kiro/crew/workspace-member-mate/audio-decider/train/evaluate.py:52: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:214.)
+  wav = center(torch.from_numpy(np.asarray(audio[i:i + batch])).to(DEVICE))
+epoch 0: train loss 3.490  train top-1 of 2000 0.303  tune right-on-top (10 options) 0.9510  scale 27.2  5.2 min
+  epoch 1 step 0/1327 loss 2.157
+  epoch 1 step 200/1327 loss 1.877
+  epoch 1 step 400/1327 loss 2.129
+  epoch 1 step 600/1327 loss 2.033
+  epoch 1 step 800/1327 loss 2.016
+  epoch 1 step 1000/1327 loss 2.019
+  epoch 1 step 1200/1327 loss 1.826
+epoch 1: train loss 1.949  train top-1 of 2000 0.532  tune right-on-top (10 options) 0.9649  scale 32.1  10.3 min
+  epoch 2 step 0/1327 loss 1.679
+  epoch 2 step 200/1327 loss 1.590
+  epoch 2 step 400/1327 loss 1.659
+  epoch 2 step 600/1327 loss 1.496
+  epoch 2 step 800/1327 loss 1.793
+  epoch 2 step 1000/1327 loss 1.799
+  epoch 2 step 1200/1327 loss 1.583
+epoch 2: train loss 1.659  train top-1 of 2000 0.590  tune right-on-top (10 options) 0.9738  scale 35.8  15.3 min
+  epoch 3 step 0/1327 loss 1.483
+  epoch 3 step 200/1327 loss 1.511
+  epoch 3 step 400/1327 loss 1.308
+  epoch 3 step 600/1327 loss 1.461
+  epoch 3 step 800/1327 loss 1.513
+  epoch 3 step 1000/1327 loss 1.454
+  epoch 3 step 1200/1327 loss 1.583
+epoch 3: train loss 1.500  train top-1 of 2000 0.623  tune right-on-top (10 options) 0.9772  scale 38.3  20.1 min
+  epoch 4 step 0/1327 loss 1.419
+  epoch 4 step 200/1327 loss 1.461
+  epoch 4 step 400/1327 loss 1.534
+  epoch 4 step 600/1327 loss 1.563
+  epoch 4 step 800/1327 loss 1.535
+  epoch 4 step 1000/1327 loss 1.388
+  epoch 4 step 1200/1327 loss 1.341
+epoch 4: train loss 1.377  train top-1 of 2000 0.650  tune right-on-top (10 options) 0.9756  scale 40.2  24.9 min
+  epoch 5 step 0/1327 loss 1.168
+  epoch 5 step 200/1327 loss 1.176
+  epoch 5 step 400/1327 loss 1.371
+  epoch 5 step 600/1327 loss 1.169
+  epoch 5 step 800/1327 loss 1.228
+  epoch 5 step 1000/1327 loss 1.214
+  epoch 5 step 1200/1327 loss 1.084
+epoch 5: train loss 1.273  train top-1 of 2000 0.672  tune right-on-top (10 options) 0.9822  scale 41.8  29.7 min
+  epoch 6 step 0/1327 loss 1.146
+  epoch 6 step 200/1327 loss 1.140
+  epoch 6 step 400/1327 loss 1.407
+  epoch 6 step 600/1327 loss 1.279
+  epoch 6 step 800/1327 loss 1.203
+  epoch 6 step 1000/1327 loss 1.283
+  epoch 6 step 1200/1327 loss 1.322
+epoch 6: train loss 1.181  train top-1 of 2000 0.692  tune right-on-top (10 options) 0.9831  scale 43.6  34.5 min
+  epoch 7 step 0/1327 loss 1.074
+  epoch 7 step 200/1327 loss 1.206
+  epoch 7 step 400/1327 loss 1.135
+  epoch 7 step 600/1327 loss 1.073
+  epoch 7 step 800/1327 loss 1.041
+  epoch 7 step 1000/1327 loss 1.052
+  epoch 7 step 1200/1327 loss 1.058
+epoch 7: train loss 1.096  train top-1 of 2000 0.711  tune right-on-top (10 options) 0.9857  scale 45.5  39.4 min
+  epoch 8 step 0/1327 loss 1.022
+  epoch 8 step 200/1327 loss 0.868
+  epoch 8 step 400/1327 loss 0.856
+  epoch 8 step 600/1327 loss 0.924
+  epoch 8 step 800/1327 loss 1.213
+  epoch 8 step 1000/1327 loss 1.221
+  epoch 8 step 1200/1327 loss 1.016
+epoch 8: train loss 1.021  train top-1 of 2000 0.728  tune right-on-top (10 options) 0.9858  scale 47.2  44.0 min
+  epoch 9 step 0/1327 loss 0.989
+  epoch 9 step 200/1327 loss 0.880
+  epoch 9 step 400/1327 loss 0.839
+  epoch 9 step 600/1327 loss 0.996
+  epoch 9 step 800/1327 loss 0.855
+  epoch 9 step 1000/1327 loss 0.841
+  epoch 9 step 1200/1327 loss 1.011
+epoch 9: train loss 0.958  train top-1 of 2000 0.743  tune right-on-top (10 options) 0.9856  scale 48.4  48.7 min
+  epoch 10 step 0/1327 loss 1.112
+  epoch 10 step 200/1327 loss 0.746
+  epoch 10 step 400/1327 loss 0.821
+  epoch 10 step 600/1327 loss 1.021
+  epoch 10 step 800/1327 loss 1.145
+  epoch 10 step 1000/1327 loss 0.971
+  epoch 10 step 1200/1327 loss 0.778
+epoch 10: train loss 0.910  train top-1 of 2000 0.755  tune right-on-top (10 options) 0.9866  scale 49.2  53.3 min
+  epoch 11 step 0/1327 loss 0.785
+  epoch 11 step 200/1327 loss 0.854
+  epoch 11 step 400/1327 loss 0.755
+  epoch 11 step 600/1327 loss 1.041
+  epoch 11 step 800/1327 loss 0.922
+  epoch 11 step 1000/1327 loss 1.026
+  epoch 11 step 1200/1327 loss 1.054
+epoch 11: train loss 0.888  train top-1 of 2000 0.761  tune right-on-top (10 options) 0.9863  scale 49.3  58.3 min
+done: best tune right-on-top 0.9866, 58.3 min

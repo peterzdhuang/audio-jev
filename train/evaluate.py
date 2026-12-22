@@ -9,7 +9,7 @@ from one person, or of one word, are alike. Each re-draw picks speakers with
 replacement and words with replacement; a clip's weight is
 (times its speaker was picked) x (times its word was picked).
 
-Run:  uv run python -I evaluate.py [checkpoint]   (default: last checkpoint, so the score is not picked by peeking)
+Run:  uv run python evaluate.py [checkpoint]   (default: last checkpoint, so the score is not picked by peeking)
 """
 
 import json
@@ -49,7 +49,7 @@ def confidences(model, audio, lists, vocab_sounds, batch=512):
     scale = model.log_scale.exp().clamp(max=100)
     out = []
     for i in range(0, len(audio), batch):
-        wav = center(torch.from_numpy(np.asarray(audio[i:i + batch])).to(DEVICE))
+        wav = center(torch.from_numpy(np.array(audio[i:i + batch])).to(DEVICE))
         snd = model.sound(model.spec(wav))                                # [b, 128]
         opts = word_vecs[torch.from_numpy(lists[i:i + batch]).to(DEVICE)] # [b, 10, 128]
         scores = torch.einsum("bd,bkd->bk", snd, opts) * scale
@@ -92,7 +92,9 @@ def main():
 
     # A few example outputs: confidences for each option, right word first.
     rng = np.random.default_rng(3)
-    for c in rng.choice(len(words), 6, replace=False):
+    wrong = np.flatnonzero(correct == 0)
+    examples = [*rng.choice(len(words), 6, replace=False), *rng.choice(wrong, min(4, len(wrong)), replace=False)]
+    for c in examples:
         pairs = sorted(zip([vocab_words[j] for j in lists[c]], conf[c]), key=lambda p: -p[1])
         shown = ", ".join(f"{w} {p:.2f}" for w, p in pairs[:4])
         print(f"said '{words[c]}' -> {shown}  ({'right' if correct[c] else 'WRONG'})")
