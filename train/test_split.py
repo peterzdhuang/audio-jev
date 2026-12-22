@@ -36,3 +36,22 @@ def test_no_speaker_in_two_groups_and_no_hidden_word_in_training():
     assert {g[s] for s in tune_spk} == {2}
     assert not set(train_spk) & set(tune_spk)
     assert not set(train_words) & hidden
+
+
+def test_step2_sets_keep_groups_apart_and_hidden_words_out_of_training():
+    import sets2
+    g = groups()
+    hidden = data.hidden_words()
+    want_group = {"train": 1, "tune_known": 2, "tune_hidden": 2, "test_a": 3, "test_b": 3}
+    speakers = {}
+    for name, group in want_group.items():
+        _, _, words, spk = sets2.load(name)
+        assert {g[s] for s in spk} == {group}, name
+        speakers.setdefault(group, set()).update(spk)
+        if name in ("train", "tune_known", "test_a"):
+            assert not set(words) & hidden, name
+    assert not speakers[1] & speakers[2] and not speakers[1] & speakers[3] and not speakers[2] & speakers[3]
+    _, _, sc_words, _ = sets2.load("sc_train")
+    assert not set(sc_words) & hidden
+    assert set(sets2.load("tune_hidden")[2]) <= set((data.SPLITS / "hidden_tune.txt").read_text().split())
+    assert set(sets2.load("test_b")[2]) <= set((data.SPLITS / "hidden_test_b.txt").read_text().split())

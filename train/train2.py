@@ -41,7 +41,7 @@ STEP2 = ROOT / "audio-decider-data" / "step2"
 CKPT = STEP2 / "checkpoints"
 DEVICE = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
 
-EPOCHS = 4
+EPOCHS = 3
 N_SPEECH, N_QUIET = 224, 32
 SC_SHARE = 0.1               # share of speech clips from Speech Commands
 P_ALIKE = 0.5                # share of lists made of sound-alikes
@@ -175,12 +175,12 @@ def main():
             if step % 500 == 0:
                 print(f"  epoch {epoch} step {step}/{steps_per_epoch} word loss {loss_a.item():.3f} "
                       f"list loss {loss_b.item():.3f}  {(time.time() - start) / 60:.1f} min", flush=True)
-        res, _ = run_all(model, max_clips=5000)
         mins = (time.time() - start) / 60
+        torch.save({"model": model.state_dict(), "epoch": epoch, "minutes": mins}, CKPT / "last.pt")
+        res, _ = run_all(model, max_clips=2000)
         print(f"epoch {epoch}: word loss {sums[0] / sums[2]:.3f} list loss {sums[1] / sums[2]:.3f} "
               f"scale {model.scale().item():.1f} {mins:.1f} min | quick tune: "
               + "  ".join(f"{k} {v['right']:.3f}" for k, v in res.items()), flush=True)
-        torch.save({"model": model.state_dict(), "epoch": epoch, "minutes": mins}, CKPT / "last.pt")
     print(f"done: {(time.time() - start) / 60:.1f} min")
 
 
