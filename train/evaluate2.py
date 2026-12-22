@@ -76,8 +76,9 @@ def make_lists(right, uni: Universe, kind: str, pool: np.ndarray, seed: int):
 
 
 @torch.no_grad()
-def confidences(model, windows_fn, n, options, uni: Universe, batch=512):
-    """-> [n, 11] confidences. windows_fn(i, j) gives the 1.5 s windows for clips i..j."""
+def option_logits(model, windows_fn, n, options, uni: Universe, batch=512):
+    """-> [n, 11] scores before softmax (10 options, then `none`).
+    softmax of these = the 11 confidences. windows_fn(i, j) gives the 1.5 s windows for clips i..j."""
     model.eval()
     w = model.word(phones_to_ids(uni.table.prons).to(DEVICE))          # [P, 128]
     out = []
@@ -85,7 +86,7 @@ def confidences(model, windows_fn, n, options, uni: Universe, batch=512):
         s = model.sound(model.spec(windows_fn(i, min(i + batch, n))))   # [b, 128]
         word_scores = uni.table.word_scores(s @ w.T)                    # [b, V]
         opts = torch.from_numpy(options[i:i + batch]).to(DEVICE)
-        out.append(model.option_scores(s, word_scores, opts).softmax(-1).cpu())
+        out.append(model.option_scores(s, word_scores, opts).cpu())
     return torch.cat(out).numpy()
 
 
@@ -102,20 +103,29 @@ def noise_windows(noise_int16, step=12000):
     return np.concatenate([wins, silent])
 
 
-def score(conf, target, speakers, words):
-    right = (conf.argmax(1) == target).astype(float)
+def score(logits, target, speakers, words):
+    """Right = the right answer has the highest confidence (same as the highest score)."""
+    right = (logits.argmax(1) == target).astype(float)
     lo, hi = bootstrap(right, np.asarray(speakers), np.asarray(words))
     return {"n": len(right), "right": round(right.mean(), 4), "ci95": [round(lo, 4), round(hi, 4)]}
 
 
-def run_all(model, max_clips=None, seed=0):
-    """All step 2 tune scores. max_clips: use a random part, for quick checks while training.
-    -> (results dict, raw confidences for step 3)"""
+# stage -> sets: (label, set name, hidden-word list or None for the vocabulary)
+STAGES = {
+    "tune": [("known", "tune_known", None), ("hidden", "tune_hidden", "hidden_tune"),
+             ("speech_commands", "sc_tune", "speech_commands"), ("noise_or_quiet", "noise_tune", None)],
+    # Step 3 only, scored once (spec).
+    "test": [("test_a", "test_a", None), ("test_b", "test_b", "hidden_test_b"),
+             ("test_c", "test_c", "speech_commands"), ("noise_or_quiet", "noise_test", None)],
+}
+
+
+def run_all(model, max_clips=None, seed=0, stage="tune"):
+    """All scores of one stage. max_clips: use a random part, for quick checks while training.
+    -> (results dict, raw: name -> (logits, target, speakers, words))"""
     prons = load_prons()
     lists = sets2.word_lists()
     vocab = Universe(lists["vocab"], prons, cache=STEP2 / "alikes_vocab.npy")
-    hidden_words = lists["vocab"] + lists["hidden_tune"]
-    hidden = Universe(hidden_words, prons, cache=STEP2 / "alikes_vocab_hidden_tune.npy")
     rng = np.random.default_rng(seed)
     results, raw = {}, {}
 
@@ -125,33 +135,46 @@ def run_all(model, max_clips=None, seed=0):
             return rows[keep], [words[k] for k in keep], [speakers[k] for k in keep]
         return rows, words, speakers
 
-    jobs = [
-        ("known", "tune_known", vocab, np.arange(len(lists["vocab"]))),
-        ("hidden", "tune_hidden", hidden, np.array([hidden.index[w] for w in lists["hidden_tune"]])),
-        ("speech_commands", "sc_tune", vocab, np.array([vocab.index[w] for w in sets2.SPEECH_COMMANDS_WORDS])),
-    ]
-    for label, set_name, uni, pool in jobs:
+    for label, set_name, hidden in STAGES[stage]:
+        if set_name.startswith("noise"):
+            # Only noise or quiet: `none` must win (spec rule 12). Options: 10 random vocab words.
+            wins = noise_windows(np.load(sets2.OUT / f"{set_name}.npy"))
+            options, target = make_lists(rng.integers(0, len(vocab.words), len(wins)), vocab,
+                                         "none_random", np.arange(len(vocab.words)), seed=200)
+            fn = lambda i, j: torch.from_numpy(wins[i:j]).to(DEVICE).float() / 32768.0
+            logits = option_logits(model, fn, len(wins), options, vocab)
+            ids, nowords = np.arange(len(wins)).astype(str), np.zeros(len(wins), dtype=str)
+            results[label] = score(logits, target, ids, nowords)
+            raw[label] = (logits, target, ids, nowords)
+            continue
+        if hidden in (None, "speech_commands"):
+            uni = vocab
+            pool_words = lists["vocab"] if hidden is None else sets2.SPEECH_COMMANDS_WORDS
+        else:
+            uni = Universe(lists["vocab"] + lists[hidden], prons, cache=STEP2 / f"alikes_vocab_{hidden}.npy")
+            pool_words = lists[hidden]
+        pool = np.array([uni.index[w] for w in pool_words])
         audio, rows, words, speakers = sets2.load(set_name)
         rows, words, speakers = subset(rows, words, speakers)
         right = np.array([uni.index[w] for w in words])
-        kinds = ["random", "none_random"] if label == "speech_commands" else \
+        kinds = ["random", "none_random"] if hidden == "speech_commands" else \
                 ["random", "alike", "none_random", "none_alike"]
         for k, kind in enumerate(kinds):
             options, target = make_lists(right, uni, kind, pool, seed=100 + k)
-            conf = confidences(model, clip_windows(audio, rows), len(rows), options, uni)
-            results[f"{label}_{kind}"] = score(conf, target, speakers, words)
-            raw[f"{label}_{kind}"] = (conf, target, np.asarray(speakers), np.asarray(words))
-
-    # Only noise or quiet: `none` must win (spec rule 12). Options: 10 random vocab words.
-    wins = noise_windows(np.load(sets2.OUT / "noise_tune.npy"))
-    options, _ = make_lists(rng.integers(0, len(vocab.words), len(wins)), vocab, "none_random",
-                            np.arange(len(vocab.words)), seed=200)
-    fn = lambda i, j: torch.from_numpy(wins[i:j]).to(DEVICE).float() / 32768.0
-    conf = confidences(model, fn, len(wins), options, vocab)
-    ids = np.arange(len(wins)).astype(str)
-    results["noise_or_quiet"] = score(conf, np.full(len(wins), NONE), ids, np.zeros(len(wins), dtype=str))
-    raw["noise_or_quiet"] = (conf, np.full(len(wins), NONE), ids, np.zeros(len(wins), dtype=str))
+            logits = option_logits(model, clip_windows(audio, rows), len(rows), options, uni)
+            results[f"{label}_{kind}"] = score(logits, target, speakers, words)
+            raw[f"{label}_{kind}"] = (logits, target, np.asarray(speakers), np.asarray(words))
     return results, raw
+
+
+def save_raw(raw, path):
+    np.savez_compressed(path, **{f"{k}__{i}": v[i] for k, v in raw.items() for i in range(4)})
+
+
+def load_raw(path):
+    z = np.load(path)
+    names = sorted({k.split("__")[0] for k in z.files})
+    return {n: tuple(z[f"{n}__{i}"] for i in range(4)) for n in names}
 
 
 def main():
@@ -161,8 +184,7 @@ def main():
     results, raw = run_all(model)
     results["scale"] = round(model.scale().item(), 2)
     print(json.dumps(results, indent=1))
-    np.savez_compressed(STEP2 / "tune_confidences.npz",
-                        **{f"{k}__{i}": v[i] for k, v in raw.items() for i in range(4)})
+    save_raw(raw, STEP2 / "tune_logits.npz")
 
 
 if __name__ == "__main__":
