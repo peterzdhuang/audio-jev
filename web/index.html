@@ -109,7 +109,7 @@ async function start() {
   const node = new AudioWorkletNode(ctx, "to-16k");
   source.connect(node);
 
-  ws = new WebSocket(`ws://${location.host}/`);
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/`);  // https page needs wss
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     sendOptions();

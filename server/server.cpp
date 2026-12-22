@@ -36,6 +36,26 @@ using Clock = std::chrono::steady_clock;
 
 constexpr auto kUpdateEvery = std::chrono::milliseconds(100);  // about 10 a second (rule 3, proposed)
 
+// Guards for public use. The page sends 100 ms of audio (3,200 bytes) at a time.
+constexpr size_t kMaxMessageBytes = 64 * 1024;
+// Token bucket: refills `rate` per second, holds at most `burst`. take() false = too fast.
+class Bucket {
+ public:
+  Bucket(double rate, double burst) : rate_(rate), burst_(burst), level_(burst) {}
+  bool take(double n) {
+    auto now = Clock::now();
+    level_ = std::min(burst_, level_ + rate_ * std::chrono::duration<double>(now - last_).count());
+    last_ = now;
+    if (level_ < n) return false;
+    level_ -= n;
+    return true;
+  }
+
+ private:
+  double rate_, burst_, level_;
+  Clock::time_point last_ = Clock::now();
+};
+
 // ---------- live numbers (rule 19) ----------
 class Stats {
  public:
@@ -114,7 +134,7 @@ class StreamSession : public std::enable_shared_from_this<StreamSession> {
   void run(http::request<http::string_body> req) {
     beast::get_lowest_layer(ws_).expires_never();
     ws_.set_option(websocket::stream_base::timeout::suggested(beast::role_type::server));
-    ws_.read_message_max(1 << 20);
+    ws_.read_message_max(kMaxMessageBytes);
     ws_.async_accept(req, beast::bind_front_handler(&StreamSession::on_accept, shared_from_this()));
   }
 
@@ -140,7 +160,10 @@ class StreamSession : public std::enable_shared_from_this<StreamSession> {
       return;
     }
     std::string err;
-    if (ws_.got_text())
+    bool too_fast = ws_.got_text() ? !option_sets_.take(1) : !audio_samples_.take(buf_.size() / 2.0);
+    if (too_fast)
+      err = ws_.got_text() ? "too many option changes; slow down" : "audio faster than real time; slow down";
+    else if (ws_.got_text())
       err = set_options(beast::buffers_to_string(buf_.data()));
     else
       err = add_audio();
@@ -148,9 +171,15 @@ class StreamSession : public std::enable_shared_from_this<StreamSession> {
     if (!err.empty()) {  // rule 6: a clear error, never a guess
       stats_.error();
       json::object o{{"error", err}};
+      if (too_fast) {  // a public server ends a flooding connection
+        closed_ = true;
+        timer_.cancel();
+        close_after_write_ = true;
+        close_reason_ = websocket::close_reason(websocket::close_code::policy_error, "too fast");
+      }
       send(json::serialize(o));
     }
-    read();
+    if (!too_fast) read();
   }
 
   // Text message: {"options": ["wifi", "billing", "phone"]}. Sending it again replaces the list.
@@ -235,7 +264,7 @@ class StreamSession : public std::enable_shared_from_this<StreamSession> {
       return send(std::move(s));
     }
     if (close_after_write_)
-      ws_.async_close(websocket::close_reason(websocket::close_code::try_again_later, "busy"),
+      ws_.async_close(close_reason_,
                       [self = shared_from_this()](beast::error_code) {});
   }
 
@@ -249,6 +278,11 @@ class StreamSession : public std::enable_shared_from_this<StreamSession> {
   bool started_ = false, counted_ = false, closed_ = false, writing_ = false, close_after_write_ = false;
   std::string out_;
   std::optional<std::string> pending_;
+  websocket::close_reason close_reason_{websocket::close_code::try_again_later, "busy"};
+  // Up to 2x real time, 3 s burst (network jitter can bunch chunks up).
+  Bucket audio_samples_{2.0 * kSampleRate, 3.0 * kSampleRate};
+  // Each change runs the word encoder: 2 a second, 5 in a burst.
+  Bucket option_sets_{2.0, 5.0};
   Scorer& scorer_;
   Stats& stats_;
 };
@@ -320,11 +354,13 @@ void accept_loop(tcp::acceptor& acc, net::io_context& ioc, Scorer& scorer, Stats
 
 int main(int argc, char** argv) {
   int port = 8765, max_streams = -1;
+  std::string host = "127.0.0.1";  // a container passes --host 0.0.0.0
   std::string models = AUDIO_DECIDER_MODELS, dict = AUDIO_DECIDER_DICT;
   int threads = std::max(1u, std::thread::hardware_concurrency());
   for (int i = 1; i + 1 < argc; i += 2) {
     std::string a = argv[i];
-    if (a == "--port") port = std::atoi(argv[i + 1]);
+    if (a == "--host") host = argv[i + 1];
+    else if (a == "--port") port = std::atoi(argv[i + 1]);
     else if (a == "--max-streams") max_streams = std::atoi(argv[i + 1]);
     else if (a == "--threads") threads = std::atoi(argv[i + 1]);
     else if (a == "--models") models = argv[i + 1];
@@ -332,7 +368,7 @@ int main(int argc, char** argv) {
   }
   if (max_streams < 1 || threads < 1) {
     // The stream limit has no default on purpose: the spec says measure first (#11 question 1).
-    std::cerr << "usage: server --max-streams N [--port 8765] [--threads " << threads
+    std::cerr << "usage: server --max-streams N [--host 127.0.0.1] [--port 8765] [--threads " << threads
               << "] [--models DIR] [--dict cmudict.dict]\n";
     return 2;
   }
@@ -347,14 +383,14 @@ int main(int argc, char** argv) {
   OnnxScorer& scorer = *owned;
   Stats stats(max_streams);
   net::io_context ioc(threads);
-  tcp::acceptor acc(ioc, {net::ip::make_address("127.0.0.1"), static_cast<unsigned short>(port)});
+  tcp::acceptor acc(ioc, {net::ip::make_address(host), static_cast<unsigned short>(port)});
   accept_loop(acc, ioc, scorer, stats);
 
   net::signal_set signals(ioc, SIGINT, SIGTERM);
   signals.async_wait([&](beast::error_code, int) { ioc.stop(); });
 
-  std::cerr << "page: http://127.0.0.1:" << port << "/\n";
-  std::cerr << "listening on 127.0.0.1:" << port << " max_streams=" << max_streams << " threads=" << threads
+  std::cerr << "page: http://" << host << ":" << port << "/\n";
+  std::cerr << "listening on " << host << ":" << port << " max_streams=" << max_streams << " threads=" << threads
             << " scorer=onnx models=" << models << "\n";
   std::vector<std::thread> pool;
   for (int i = 1; i < threads; ++i) pool.emplace_back([&] { ioc.run(); });

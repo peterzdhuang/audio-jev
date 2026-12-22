@@ -1,0 +1,5 @@
+# The staged context holds only what the image needs; keep stray build output and caches out.
+**/build
+**/__pycache__
+**/.DS_Store
+**/*.pt
