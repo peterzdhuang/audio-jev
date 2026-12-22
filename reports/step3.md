@@ -1,10 +1,11 @@
-# Step 3 report: true confidence, ONNX export (test scores pending)
+# Step 3 report: true confidence, ONNX export, Test A, B and C
 
-Date: 2026-12-22. Spec: SPEC.md (draft 5). Model: the step 2 model (`reports/step2.md`).
+Date: 2026-12-22. Spec: SPEC.md (draft 5). Model: the step 2 model, v1 (`reports/step2.md`), T = 1.47.
 
-**Status: temperature set on tune, model exported, C++ check passes. Test A, B and C are NOT scored yet.**
-They can be scored only once, and the spec says goals may change only before that. The decision is waiting on the owner (section 5).
-Step 2b (more `none` training, section 6) traded right-word lists for `none` and did not improve the model, so the tests were again not scored.
+**Status: done. Temperature set on tune, model exported, C++ check passes, Test A, B and C scored once (section 7).**
+Goals unchanged (owner). Pass: right on top on B, `none` on random lists, time per update. Fail: right on top on A
+(90.6%, goal 95%), `none` on sound-alike lists (A 43.7%, B 30.8%, goal 90%), confidence gap on A's lists.
+Step 2b (more `none` training, section 6) only shifted `none` and was not used.
 
 ## 1. Temperature, on tune clips only
 
@@ -80,7 +81,7 @@ So C++ does not yet give the product's confidences. Changes needed in `cpp/` (no
 In that check, the clip "for" with options `four`, `five` got `five` on top (C++ and Python agree). This is a model miss
 on the spec's tricky-case row 9, seen without `none` and with first pronunciations only. One clip; not scored further here.
 
-## 5. Waiting: scoring Test A, B and C once
+## 5. Before scoring Test A, B and C (kept as written then)
 
 `train/test_once.py` is ready. It scores Test A (known words, group 3), Test B (502 hidden words incl. wifi and billing),
 Test C (Speech Commands test list), and held-out noise, with the folded model. It refuses to run twice.
@@ -133,3 +134,64 @@ known alike 5.4, known alike left out 2.9, hidden random 5.3, hidden alike left 
 **Following the owner's rule ("if it doesn't improve, stop before testing"): stopped. Nothing exported, check.py not
 re-run, `test_once.py` not run.** Current files are still v1 (`step2/checkpoints/last.pt` = v1; v2b kept as `v2.pt`;
 `step3/models` and `temperature.json` are v1).
+
+## 7. Test A, B and C, scored once (owner: "score the current v1 model now")
+
+Model: v1 with T = 1.47 folded in (the same weights as `step3/models`; `last.pt` = `v1.pt`, same md5).
+`uv run python test_once.py`, run once (`audio-decider-data/step3/test_results.json`, `test_logits.npz`).
+Confidence-gap intervals: `uv run python test_ece.py` re-uses the saved scores, nothing new is scored
+(`audio-decider-data/step3/test_ece.json`). Every list: 10 options + `none`. 95% intervals re-draw speakers and words
+(1,000 times). Test A: 97,168 clips (group 3, known words). Test B: 21,114 clips (group 3, 502 hidden words incl. wifi
+and billing). Test C: 11,005 clips (Speech Commands test list). Noise: 104 windows of held-out background noise or quiet.
+
+### Against every spec goal
+
+| Goal (spec) | Set and list | Result | 95% interval | Verdict |
+|---|---|---|---|---|
+| Right on top: 95% on A | A, random | 90.6% | 89.1 to 92.0 | **FAIL** |
+| Right on top: 85% on B | B, random | 88.4% | 86.8 to 90.1 | **PASS** |
+| Confidence gap: under 3 on A | A, random | 4.1 | 3.3 to 4.8 | **FAIL** |
+| | A, sound-alike | 10.5 | 9.6 to 11.4 | FAIL |
+| | A, right word left out, random | 1.5 | 1.2 to 1.8 | pass |
+| | A, right word left out, sound-alike | 16.7 | 15.5 to 17.7 | FAIL |
+| | A, all four lists together | 0.7 | 0.4 to 1.0 | pass |
+| Confidence gap: under 5 on B | B, random | 4.0 | 3.1 to 5.0 | **PASS** (interval reaches 5.0) |
+| | B, sound-alike | 10.8 | 9.2 to 12.5 | FAIL |
+| | B, right word left out, random | 2.0 | 1.7 to 2.4 | pass |
+| | B, right word left out, sound-alike | 26.1 | 23.7 to 28.7 | FAIL |
+| | B, all four lists together | 2.4 | 1.6 to 3.2 | pass |
+| Right on `none`: 90% | A, right word left out, random | 99.2% | 99.0 to 99.3 | pass |
+| | A, right word left out, sound-alike | 43.7% | 42.3 to 45.2 | **FAIL** |
+| | B, right word left out, random | 98.6% | 98.2 to 98.9 | pass |
+| | B, right word left out, sound-alike | 30.8% | 28.1 to 33.2 | **FAIL** |
+| | C, right word left out (random) | 70.2% | 63.8 to 76.4 | **FAIL** |
+| | Noise or quiet | 100% | 100 to 100 | pass |
+| Time per update: under 20 ms (middle and slowest 5%) | C++ server, 1 stream | 4.0 / 4.6 ms | not re-drawn | **PASS** (see note) |
+| Time to show: under 300 ms | | not measured | | not checked |
+| False alarms: under 1 per 10 min | | not measured | | not checked |
+
+Verdicts in bold are the headline for each goal. The confidence-gap goal row is FAIL on A because the main (random)
+list misses; which lists the gap goal covers is not in the spec, so every list is shown (default, owner to confirm).
+
+Other test lists (no goal of their own): A sound-alike 80.9% (79.2 to 82.7); B sound-alike 73.2% (70.7 to 75.8);
+C random 97.2% (96.2 to 98.2), gap 3.9 (3.2 to 4.8); C left out gap 5.7 (2.5 to 9.4); noise gap 1.1 (0.6 to 1.6).
+
+Test scores match tune closely (A random 90.6 vs tune known 91.0; B random 88.4 vs tune hidden 88.2;
+A/B sound-alike left out 43.7/30.8 vs 42.9/32.5). Nothing was changed after looking at the tests.
+
+Chart (test confidence vs share right, with answers per group): `reports/step3_test_calibration.png`.
+
+![Test calibration](/Users/peterhuang/.kiro/crew/workspace-member-mate/audio-decider/reports/step3_test_calibration.png)
+
+**Note on time per update.** Taken from `reports/step6-wired.md` (another worker's run; C++ server, one stream, p50 / p95).
+It used random weights in the same network; the weights do not change the work done. It does not include the `none`
+part (tiny: 8,321 numbers) or scoring more than one pronunciation per option, since C++ does not do those yet (section 4).
+
+### What fails, in short
+
+1. **`none` on sound-alike lists** (30–44%, goal 90%). The model ranks a close-sounding wrong word above `none`.
+   Step 2b showed more `none` training only moves the line between `none` and the options (section 6).
+2. **Right on top on A** (90.6%, goal 95%). 98% of the misses are `none` winning (B: 97%), not a wrong word.
+   Both point at the same thing: scores of a word and its sound-alikes are too close. The spec's next lever is a
+   stronger sound encoder (a Conformer, "only if accuracy falls short"); not tried here (owner chose to score v1).
+3. **Confidence gap on sound-alike lists** (10–26 points): one temperature cannot fit them and the other lists (section 1).
