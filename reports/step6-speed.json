@@ -1,0 +1,82 @@
+[
+ {
+  "streams": 1,
+  "served": 1,
+  "rate_p50": 9.9,
+  "server_rate": 10.0,
+  "update_p50": 4.021542,
+  "update_p95": 4.624792,
+  "score_p50": 3.4985,
+  "score_p95": 4.075959
+ },
+ {
+  "streams": 10,
+  "served": 10,
+  "rate_p50": 9.9,
+  "server_rate": 10.0,
+  "update_p50": 5.812875,
+  "update_p95": 7.453125,
+  "score_p50": 5.710125,
+  "score_p95": 7.321209
+ },
+ {
+  "streams": 25,
+  "served": 25,
+  "rate_p50": 9.9,
+  "server_rate": 10.0,
+  "update_p50": 9.4835,
+  "update_p95": 14.518292,
+  "score_p50": 5.580375,
+  "score_p95": 10.81925
+ },
+ {
+  "streams": 50,
+  "served": 50,
+  "rate_p50": 9.9,
+  "server_rate": 10.0,
+  "update_p50": 17.081292,
+  "update_p95": 28.365375,
+  "score_p50": 6.182833,
+  "score_p95": 12.190416
+ },
+ {
+  "streams": 75,
+  "served": 75,
+  "rate_p50": 9.9,
+  "server_rate": 10.0,
+  "update_p50": 26.45825,
+  "update_p95": 53.77425,
+  "score_p50": 8.148792,
+  "score_p95": 13.905875
+ },
+ {
+  "streams": 100,
+  "served": 100,
+  "rate_p50": 9.9,
+  "server_rate": 9.89,
+  "update_p50": 38.042708,
+  "update_p95": 71.580542,
+  "score_p50": 9.191292,
+  "score_p95": 15.076625
+ },
+ {
+  "streams": 110,
+  "served": 110,
+  "rate_p50": 9.9,
+  "server_rate": 10.063636363636364,
+  "update_p50": 50.267333,
+  "update_p95": 87.684875,
+  "score_p50": 9.953625,
+  "score_p95": 15.382875
+ },
+ {
+  "streams": 120,
+  "served": 120,
+  "rate_p50": 9.2,
+  "server_rate": 8.775,
+  "update_p50": 74.938459,
+  "update_p95": 161.892042,
+  "score_p50": 10.142083,
+  "score_p95": 15.795875
+ }
+]
