@@ -93,8 +93,13 @@ def chart(raw, t, path, title):
 
 
 def main():
-    STEP3.mkdir(parents=True, exist_ok=True)
-    raw = load_raw(STEP2 / "tune_logits.npz")
+    """uv run python calibrate.py [tune_logits.npz] [out dir] [chart.png]"""
+    import sys
+    logits_in = Path(sys.argv[1]) if len(sys.argv) > 1 else STEP2 / "tune_logits.npz"
+    out_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else STEP3
+    chart_out = Path(sys.argv[3]) if len(sys.argv) > 3 else REPORTS / "step3_tune_calibration.png"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    raw = load_raw(logits_in)
     logits = np.concatenate([v[0] for v in raw.values()])
     target = np.concatenate([v[1] for v in raw.values()])
     t = fit_temperature(logits, target)
@@ -105,8 +110,8 @@ def main():
         out["tune"][name] = {"ece_before": round(before, 4), "ece_after": round(after, 4), "groups_after": groups}
         print(f"{name:28s} ECE before {100 * before:5.1f}  after {100 * after:5.1f}")
     print(f"temperature {t:.3f}")
-    (STEP3 / "temperature.json").write_text(json.dumps(out, indent=1))
-    chart(raw, t, REPORTS / "step3_tune_calibration.png", "Tune: confidence vs share right")
+    (out_dir / "temperature.json").write_text(json.dumps(out, indent=1))
+    chart(raw, t, chart_out, "Tune: confidence vs share right")
 
 
 if __name__ == "__main__":

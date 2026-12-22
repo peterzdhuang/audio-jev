@@ -1,0 +1,37 @@
+arch conformer  LR 0.001  checkpoints /Users/peterhuang/.kiro/crew/workspace-member-mate/audio-decider-data/step3c/checkpoints
+device mps  MSWC clips 988837  Speech Commands clips 84843  words 14994  pronunciations 17333
+params: sound 2,174,224  word 480,896  none 8,321
+  epoch 0 step 0/4895 word loss 8.374 list loss 2.274  0.0 min
+  epoch 0 step 500/4895 word loss 4.110 list loss 1.038  4.2 min
+  epoch 0 step 1000/4895 word loss 2.636 list loss 0.990  8.5 min
+  epoch 0 step 1500/4895 word loss 2.327 list loss 0.834  12.9 min
+  epoch 0 step 2000/4895 word loss 2.141 list loss 0.811  17.1 min
+  epoch 0 step 2500/4895 word loss 1.591 list loss 0.536  21.5 min
+  epoch 0 step 3000/4895 word loss 1.800 list loss 0.810  25.8 min
+  epoch 0 step 3500/4895 word loss 1.478 list loss 0.573  29.8 min
+  epoch 0 step 4000/4895 word loss 1.655 list loss 0.727  33.9 min
+  epoch 0 step 4500/4895 word loss 1.477 list loss 0.561  37.9 min
+epoch 0: word loss 2.320 list loss 0.762 scale 31.0 41.1 min | quick tune: known_random 0.878  known_alike 0.753  known_none_random 0.986  known_none_alike 0.395  hidden_random 0.873  hidden_alike 0.698  hidden_none_random 0.976  hidden_none_alike 0.297  speech_commands_random 0.951  speech_commands_none_random 0.796  noise_or_quiet 1.000
+  epoch 1 step 0/4895 word loss 1.224 list loss 0.531  41.3 min
+  epoch 1 step 500/4895 word loss 1.358 list loss 0.562  45.3 min
+  epoch 1 step 1000/4895 word loss 1.183 list loss 0.662  49.3 min
+  epoch 1 step 1500/4895 word loss 1.307 list loss 0.652  53.4 min
+  epoch 1 step 2000/4895 word loss 0.947 list loss 0.379  57.4 min
+  epoch 1 step 2500/4895 word loss 1.288 list loss 0.514  61.4 min
+  epoch 1 step 3000/4895 word loss 0.941 list loss 0.458  65.4 min
+  epoch 1 step 3500/4895 word loss 0.835 list loss 0.444  69.4 min
+  epoch 1 step 4000/4895 word loss 0.862 list loss 0.355  73.5 min
+  epoch 1 step 4500/4895 word loss 1.032 list loss 0.481  77.6 min
+epoch 1: word loss 1.121 list loss 0.509 scale 33.4 80.8 min | quick tune: known_random 0.926  known_alike 0.826  known_none_random 0.992  known_none_alike 0.411  hidden_random 0.912  hidden_alike 0.753  hidden_none_random 0.976  hidden_none_alike 0.290  speech_commands_random 0.974  speech_commands_none_random 0.772  noise_or_quiet 1.000
+  epoch 2 step 0/4895 word loss 0.866 list loss 0.560  81.0 min
+  epoch 2 step 500/4895 word loss 1.136 list loss 0.505  85.0 min
+  epoch 2 step 1000/4895 word loss 1.019 list loss 0.561  89.0 min
+  epoch 2 step 1500/4895 word loss 0.847 list loss 0.406  93.1 min
+  epoch 2 step 2000/4895 word loss 0.814 list loss 0.372  97.1 min
+  epoch 2 step 2500/4895 word loss 0.849 list loss 0.381  101.2 min
+  epoch 2 step 3000/4895 word loss 0.733 list loss 0.358  105.2 min
+  epoch 2 step 3500/4895 word loss 0.799 list loss 0.380  109.3 min
+  epoch 2 step 4000/4895 word loss 0.983 list loss 0.427  113.3 min
+  epoch 2 step 4500/4895 word loss 0.829 list loss 0.370  117.4 min
+epoch 2: word loss 0.878 list loss 0.432 scale 34.3 120.6 min | quick tune: known_random 0.925  known_alike 0.828  known_none_random 0.996  known_none_alike 0.462  hidden_random 0.909  hidden_alike 0.770  hidden_none_random 0.982  hidden_none_alike 0.332  speech_commands_random 0.978  speech_commands_none_random 0.830  noise_or_quiet 1.000
+done: 120.8 min

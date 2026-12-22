@@ -1,0 +1,162 @@
+{
+ "v1/fresh_a_alike": {
+  "ece": 0.0974,
+  "ci95": [
+   0.0755,
+   0.1221
+  ],
+  "n": 9322
+ },
+ "v1/fresh_a_none_alike": {
+  "ece": 0.1199,
+  "ci95": [
+   0.0868,
+   0.1562
+  ],
+  "n": 9322
+ },
+ "v1/fresh_a_none_random": {
+  "ece": 0.0547,
+  "ci95": [
+   0.0443,
+   0.0657
+  ],
+  "n": 9322
+ },
+ "v1/fresh_a_random": {
+  "ece": 0.031,
+  "ci95": [
+   0.0212,
+   0.045
+  ],
+  "n": 9322
+ },
+ "v1/fresh_b_alike": {
+  "ece": 0.0786,
+  "ci95": [
+   0.0547,
+   0.1081
+  ],
+  "n": 2661
+ },
+ "v1/fresh_b_none_alike": {
+  "ece": 0.1472,
+  "ci95": [
+   0.1139,
+   0.1877
+  ],
+  "n": 2661
+ },
+ "v1/fresh_b_none_random": {
+  "ece": 0.0129,
+  "ci95": [
+   0.0089,
+   0.0201
+  ],
+  "n": 2661
+ },
+ "v1/fresh_b_random": {
+  "ece": 0.0254,
+  "ci95": [
+   0.0176,
+   0.0519
+  ],
+  "n": 2661
+ },
+ "v1/fresh_a_all_lists": {
+  "ece": 0.0156,
+  "ci95": [
+   0.0107,
+   0.0268
+  ],
+  "n": 37288
+ },
+ "v1/fresh_b_all_lists": {
+  "ece": 0.0146,
+  "ci95": [
+   0.0091,
+   0.0339
+  ],
+  "n": 10644
+ },
+ "conformer/fresh_a_alike": {
+  "ece": 0.0976,
+  "ci95": [
+   0.0769,
+   0.1205
+  ],
+  "n": 9322
+ },
+ "conformer/fresh_a_none_alike": {
+  "ece": 0.1568,
+  "ci95": [
+   0.1208,
+   0.1939
+  ],
+  "n": 9322
+ },
+ "conformer/fresh_a_none_random": {
+  "ece": 0.0465,
+  "ci95": [
+   0.0367,
+   0.0565
+  ],
+  "n": 9322
+ },
+ "conformer/fresh_a_random": {
+  "ece": 0.0444,
+  "ci95": [
+   0.0321,
+   0.0569
+  ],
+  "n": 9322
+ },
+ "conformer/fresh_b_alike": {
+  "ece": 0.064,
+  "ci95": [
+   0.0432,
+   0.0933
+  ],
+  "n": 2661
+ },
+ "conformer/fresh_b_none_alike": {
+  "ece": 0.1361,
+  "ci95": [
+   0.1076,
+   0.1753
+  ],
+  "n": 2661
+ },
+ "conformer/fresh_b_none_random": {
+  "ece": 0.0084,
+  "ci95": [
+   0.0061,
+   0.0164
+  ],
+  "n": 2661
+ },
+ "conformer/fresh_b_random": {
+  "ece": 0.023,
+  "ci95": [
+   0.019,
+   0.0462
+  ],
+  "n": 2661
+ },
+ "conformer/fresh_a_all_lists": {
+  "ece": 0.0095,
+  "ci95": [
+   0.0073,
+   0.0201
+  ],
+  "n": 37288
+ },
+ "conformer/fresh_b_all_lists": {
+  "ece": 0.0127,
+  "ci95": [
+   0.0086,
+   0.0285
+  ],
+  "n": 10644
+ }
+}

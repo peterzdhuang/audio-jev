@@ -30,10 +30,11 @@ STEP2 = ROOT / "audio-decider-data" / "step2"
 STEP3 = ROOT / "audio-decider-data" / "step3"
 
 
-def folded_model() -> Matcher:
-    m = Matcher().eval()
-    m.load_state_dict(torch.load(STEP2 / "checkpoints" / "last.pt", map_location="cpu")["model"])
-    t = json.loads((STEP3 / "temperature.json").read_text())["temperature"]
+def folded_model(ckpt=STEP2 / "checkpoints" / "last.pt", temperature=STEP3 / "temperature.json") -> Matcher:
+    saved = torch.load(ckpt, map_location="cpu")
+    m = Matcher(saved.get("arch", "cnn")).eval()
+    m.load_state_dict(saved["model"])
+    t = json.loads(Path(temperature).read_text())["temperature"]
     with torch.no_grad():
         new_scale = m.scale().item() / t
         assert new_scale < 100, "scale is capped at 100; folding would change results"
@@ -44,9 +45,10 @@ def folded_model() -> Matcher:
 
 
 def main():
+    """uv run python export.py [out_dir] [checkpoint temperature.json]"""
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else STEP3 / "models"
     out.mkdir(parents=True, exist_ok=True)
-    m = folded_model()
+    m = folded_model(*sys.argv[2:4])
     torch.save(m.state_dict(), out / "random.pt")
     spec = m.spec(torch.zeros(1, WINDOW_SAMPLES))
     assert spec.shape[2] == N_MELS

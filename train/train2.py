@@ -59,6 +59,12 @@ SEED = 0
 # Run:  uv run python train2.py --from <step 2 checkpoint>
 MORE_NONE = dict(EPOCHS=1, LR=5e-4, P_DROP=0.45, P_DROP_ALIKE=0.8, SEED=1)
 
+# Step 3, Conformer round (owner: "sure try the conformer"): same data, lists and passes as v1,
+# only the sound encoder is a small Conformer. Peak LR 1e-3 (attention is less stable at 2e-3).
+# Run:  uv run python train2.py --conformer      (checkpoints go to step3c/, v1 is untouched)
+ARCH = "cnn"
+CONFORMER = dict(ARCH="conformer", LR=1e-3, CKPT=ROOT / "audio-decider-data" / "step3c" / "checkpoints")
+
 
 def place(x, noise_bank):
     """[B, 16000] float clips -> [B, 24000]: random place, loudness and noise."""
@@ -115,6 +121,8 @@ def main():
     start_from = sys.argv[2] if sys.argv[1:2] == ["--from"] else None
     if start_from:
         globals().update(MORE_NONE)
+    if sys.argv[1:2] == ["--conformer"]:
+        globals().update(CONFORMER)
     torch.manual_seed(SEED)
     rng = np.random.default_rng(SEED)
     CKPT.mkdir(parents=True, exist_ok=True)
@@ -129,10 +137,11 @@ def main():
     sc_labels = np.array([uni.index[w] for w in sc_words])
     noise_bank = torch.from_numpy(np.load(sets2.OUT / "noise_train.npy")).float().to(DEVICE) / 32768
 
-    model = Matcher().to(DEVICE)
+    model = Matcher(ARCH).to(DEVICE)
     if start_from:
         model.load_state_dict(torch.load(start_from, map_location=DEVICE)["model"])
         print(f"continuing from {start_from} with {MORE_NONE}")
+    print(f"arch {ARCH}  LR {LR}  checkpoints {CKPT}")
     print(f"device {DEVICE}  MSWC clips {len(mswc_rows)}  Speech Commands clips {len(sc_rows)}  "
           f"words {len(uni.words)}  pronunciations {len(uni.table.prons)}")
     print(f"params: sound {count_params(model.sound):,}  word {count_params(model.word):,}  "
@@ -193,7 +202,7 @@ def main():
                 print(f"  epoch {epoch} step {step}/{steps_per_epoch} word loss {loss_a.item():.3f} "
                       f"list loss {loss_b.item():.3f}  {(time.time() - start) / 60:.1f} min", flush=True)
         mins = (time.time() - start) / 60
-        torch.save({"model": model.state_dict(), "epoch": epoch, "minutes": mins}, CKPT / "last.pt")
+        torch.save({"model": model.state_dict(), "epoch": epoch, "minutes": mins, "arch": ARCH}, CKPT / "last.pt")
         res, _ = run_all(model, max_clips=2000)
         print(f"epoch {epoch}: word loss {sums[0] / sums[2]:.3f} list loss {sums[1] / sums[2]:.3f} "
               f"scale {model.scale().item():.1f} {mins:.1f} min | quick tune: "

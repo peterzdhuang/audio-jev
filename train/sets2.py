@@ -149,12 +149,12 @@ def process_tar(tar_path: Path):
     return found
 
 
-def load(name: str):
+def load(name: str, folder: Path = OUT):
     """A finished set -> (audio memmap [all picked, 16000], rows found, words, speakers).
     Only the rows in `rows` hold sound; words and speakers are given for those rows."""
-    audio = np.load(OUT / f"{name}.npy", mmap_mode="r")
-    rows = np.flatnonzero(np.load(OUT / f"{name}_found.npy"))
-    with open(OUT / f"{name}.tsv") as f:
+    audio = np.load(folder / f"{name}.npy", mmap_mode="r")
+    rows = np.flatnonzero(np.load(folder / f"{name}_found.npy"))
+    with open(folder / f"{name}.tsv") as f:
         table = list(csv.DictReader(f, delimiter="\t"))
     return audio, rows, [table[i]["word"] for i in rows], [table[i]["speaker"] for i in rows]
 

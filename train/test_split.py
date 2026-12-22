@@ -55,3 +55,28 @@ def test_step2_sets_keep_groups_apart_and_hidden_words_out_of_training():
     assert not set(sc_words) & hidden
     assert set(sets2.load("tune_hidden")[2]) <= set((data.SPLITS / "hidden_tune.txt").read_text().split())
     assert set(sets2.load("test_b")[2]) <= set((data.SPLITS / "hidden_test_b.txt").read_text().split())
+
+
+def test_fresh_set_is_unused():
+    """Fresh test set (step 3, Conformer round). Spec: never train or tune on a test set.
+    Reads only the clip lists, never scores. fresh_a: speakers used nowhere before.
+    fresh_b: words never trained, tuned or tested, from test-group speakers."""
+    import fresh
+    import sets2
+    g = groups()
+    used_spk, used_words = set(), set()
+    for name in [*sets2.SETS, "sc_train", "sc_tune", "test_c"]:
+        _, _, words, spk = sets2.load(name)
+        used_spk |= set(spk)
+        used_words |= set(words)
+    lists = sets2.word_lists()
+    for name in ["fresh_a", "fresh_b"]:
+        with open(fresh.OUT / f"{name}.tsv") as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
+        spk, words = {r["speaker"] for r in rows}, {r["word"] for r in rows}
+        if name == "fresh_a":
+            assert {g[s] for s in spk} <= {2, 3} and not spk & used_spk
+            assert words <= set(lists["vocab"])
+        else:
+            assert {g[s] for s in spk} == {3}
+            assert not words & (used_words | set(lists["vocab"]) | data.hidden_words())

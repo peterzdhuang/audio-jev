@@ -82,6 +82,71 @@ class SoundEncoder(nn.Module):
         return F.normalize(self.out(x), dim=-1)
 
 
+class ConformerBlock(nn.Module):
+    """One Conformer block (Gulati et al. 2020): half feed-forward, self-attention,
+    convolution, half feed-forward, each added back to its input."""
+
+    def __init__(self, d, heads, ff_mult, kernel, dropout):
+        super().__init__()
+
+        def ff():
+            return nn.Sequential(nn.LayerNorm(d), nn.Linear(d, d * ff_mult), nn.SiLU(), nn.Dropout(dropout),
+                                 nn.Linear(d * ff_mult, d), nn.Dropout(dropout))
+        self.ff1, self.ff2 = ff(), ff()
+        self.attn_norm = nn.LayerNorm(d)
+        self.attn = nn.MultiheadAttention(d, heads, dropout=dropout, batch_first=True)
+        self.attn_drop = nn.Dropout(dropout)
+        self.conv_norm = nn.LayerNorm(d)
+        self.conv = nn.Sequential(
+            nn.Conv1d(d, 2 * d, 1), nn.GLU(dim=1),
+            nn.Conv1d(d, d, kernel, padding=kernel // 2, groups=d), nn.BatchNorm1d(d), nn.SiLU(),
+            nn.Conv1d(d, d, 1), nn.Dropout(dropout))
+        self.out_norm = nn.LayerNorm(d)
+
+    def forward(self, x):                               # [B, T, d]
+        x = x + 0.5 * self.ff1(x)
+        h = self.attn_norm(x)
+        x = x + self.attn_drop(self.attn(h, h, h, need_weights=False)[0])
+        x = x + self.conv(self.conv_norm(x).transpose(1, 2)).transpose(1, 2)
+        x = x + 0.5 * self.ff2(x)
+        return self.out_norm(x)
+
+
+class ConformerSoundEncoder(nn.Module):
+    """Spectrogram -> 128 numbers of length 1, like SoundEncoder, but a small Conformer
+    (CNN plus attention; spec, Parts: "try a Conformer only if accuracy falls short").
+
+    Two stride-2 convolutions shrink the picture 4x (80x151 -> 20x38); each of the 38
+    moments (40 ms apart) becomes one vector of D numbers, plus a fixed position code.
+    Conformer blocks let every moment look at every other one (attention) and at its
+    neighbours (convolution). Then average over time, as SoundEncoder does.
+    """
+
+    D, HEADS, FF_MULT, KERNEL, BLOCKS, SUB_CH, DROPOUT = 144, 4, 4, 15, 4, 64, 0.1
+
+    def __init__(self):
+        super().__init__()
+        c = self.SUB_CH
+        self.sub = nn.Sequential(nn.Conv2d(1, c, 3, stride=2, padding=1), nn.SiLU(),
+                                 nn.Conv2d(c, c, 3, stride=2, padding=1), nn.SiLU())
+        self.proj = nn.Linear(c * (N_MELS // 4), self.D)
+        t = torch.arange(64).unsqueeze(1)               # up to 64 moments (2.5 s)
+        f = torch.exp(torch.arange(0, self.D, 2) * (-math.log(10000.0) / self.D))
+        pe = torch.zeros(64, self.D)
+        pe[:, 0::2], pe[:, 1::2] = torch.sin(t * f), torch.cos(t * f)
+        self.register_buffer("pos", pe, persistent=False)
+        self.blocks = nn.Sequential(*[ConformerBlock(self.D, self.HEADS, self.FF_MULT, self.KERNEL, self.DROPOUT)
+                                      for _ in range(self.BLOCKS)])
+        self.out = nn.Linear(self.D, EMBED)
+
+    def forward(self, spec):
+        x = self.sub(spec)                              # [B, 64, 20, 38]
+        x = x.flatten(1, 2).transpose(1, 2)             # [B, 38, 64*20]
+        x = self.proj(x) + self.pos[: x.shape[1]]       # [B, 38, D]
+        x = self.blocks(x).mean(dim=1)                  # average over time
+        return F.normalize(self.out(x), dim=-1)
+
+
 class WordEncoder(nn.Module):
     """Speech sounds (as numbers) -> 128 numbers of length 1.
 
@@ -131,10 +196,10 @@ class WordEncoder(nn.Module):
 class Matcher(nn.Module):
     """The whole model. scores = cosine(sound, word) x scale; softmax gives confidences."""
 
-    def __init__(self):
+    def __init__(self, arch: str = "cnn"):
         super().__init__()
         self.spec = Spectrogram()
-        self.sound = SoundEncoder()
+        self.sound = {"cnn": SoundEncoder, "conformer": ConformerSoundEncoder}[arch]()
         self.word = WordEncoder()
         # Cosines are in -1..1; softmax needs a wider range, so we learn a multiplier.
         # We store its log so it stays positive. Starts at 10.

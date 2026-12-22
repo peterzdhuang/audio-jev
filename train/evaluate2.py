@@ -17,6 +17,7 @@ Where distractors come from (default, owner to confirm):
   hidden words  random: from the other hidden Tune words;
                 alike: from vocabulary + hidden Tune words
   Speech Comm.  random: from the other 34 Speech Commands words
+  fresh_b       new words; like hidden words, with the other fresh_b words in place of hidden Tune words
 Homophones of the right word ("for"/"four") are never distractors.
 """
 
@@ -117,6 +118,8 @@ STAGES = {
     # Step 3 only, scored once (spec).
     "test": [("test_a", "test_a", None), ("test_b", "test_b", "hidden_test_b"),
              ("test_c", "test_c", "speech_commands"), ("noise_or_quiet", "noise_test", None)],
+    # Conformer round: the fresh test set (fresh.py), scored once by fresh_once.py.
+    "fresh": [("fresh_a", "fresh_a", None), ("fresh_b", "fresh_b", "fresh_b")],
 }
 
 
@@ -125,6 +128,9 @@ def run_all(model, max_clips=None, seed=0, stage="tune"):
     -> (results dict, raw: name -> (logits, target, speakers, words))"""
     prons = load_prons()
     lists = sets2.word_lists()
+    if stage == "fresh":
+        import fresh
+        lists["fresh_b"] = fresh.new_words()
     vocab = Universe(lists["vocab"], prons, cache=STEP2 / "alikes_vocab.npy")
     rng = np.random.default_rng(seed)
     results, raw = {}, {}
@@ -154,7 +160,11 @@ def run_all(model, max_clips=None, seed=0, stage="tune"):
             uni = Universe(lists["vocab"] + lists[hidden], prons, cache=STEP2 / f"alikes_vocab_{hidden}.npy")
             pool_words = lists[hidden]
         pool = np.array([uni.index[w] for w in pool_words])
-        audio, rows, words, speakers = sets2.load(set_name)
+        folder = sets2.OUT
+        if set_name.startswith("fresh"):
+            import fresh
+            folder = fresh.OUT
+        audio, rows, words, speakers = sets2.load(set_name, folder)
         rows, words, speakers = subset(rows, words, speakers)
         right = np.array([uni.index[w] for w in words])
         kinds = ["random", "none_random"] if hidden == "speech_commands" else \
@@ -177,14 +187,23 @@ def load_raw(path):
     return {n: tuple(z[f"{n}__{i}"] for i in range(4)) for n in names}
 
 
+def load_model(ckpt) -> Matcher:
+    saved = torch.load(ckpt, map_location=DEVICE)
+    model = Matcher(saved.get("arch", "cnn")).to(DEVICE)
+    model.load_state_dict(saved["model"])
+    return model
+
+
 def main():
+    """uv run python evaluate2.py [checkpoint] [tune_logits.npz out]"""
     ckpt = sys.argv[1] if len(sys.argv) > 1 else str(STEP2 / "checkpoints" / "last.pt")
-    model = Matcher().to(DEVICE)
-    model.load_state_dict(torch.load(ckpt, map_location=DEVICE)["model"])
+    out = Path(sys.argv[2]) if len(sys.argv) > 2 else STEP2 / "tune_logits.npz"
+    model = load_model(ckpt)
     results, raw = run_all(model)
     results["scale"] = round(model.scale().item(), 2)
     print(json.dumps(results, indent=1))
-    save_raw(raw, STEP2 / "tune_logits.npz")
+    out.with_suffix(".json").write_text(json.dumps(results, indent=1))
+    save_raw(raw, out)
 
 
 if __name__ == "__main__":
