@@ -139,12 +139,25 @@ class Matcher(nn.Module):
         # Cosines are in -1..1; softmax needs a wider range, so we learn a multiplier.
         # We store its log so it stays positive. Starts at 10.
         self.log_scale = nn.Parameter(torch.tensor(math.log(10.0)))
+        # The `none` score (spec, Parts): its own small part, looking at the sound alone.
+        # It joins the option scores in the same softmax, so all confidences add up to 1.
+        self.none = nn.Sequential(nn.Linear(EMBED, 64), nn.ReLU(), nn.Linear(64, 1))
+
+    def scale(self):
+        return self.log_scale.exp().clamp(max=100)
 
     def scores(self, wav, word_ids):
-        """wav [B, 24000], word_ids [W, L] -> scores [B, W]. Softmax over W = confidences."""
+        """wav [B, 24000], word_ids [W, L] -> scores [B, W], one per pronunciation row.
+        No `none` here (kept as is for cpp/tools/check.py)."""
         s = self.sound(self.spec(wav))
         w = self.word(word_ids)
-        return s @ w.T * self.log_scale.exp().clamp(max=100)
+        return s @ w.T * self.scale()
+
+    def option_scores(self, sound_vecs, word_scores, options):
+        """The full output before softmax: option scores, then `none` last.
+        sound_vecs [B, 128], word_scores [B, V] cosine per word (best pronunciation),
+        options [B, K] word indices -> [B, K + 1]."""
+        return torch.cat([word_scores.gather(1, options) * self.scale(), self.none(sound_vecs)], 1)
 
 
 def phones_to_ids(sounds: list[list[str]]) -> torch.Tensor:
