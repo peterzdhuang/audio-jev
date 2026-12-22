@@ -1,0 +1,15 @@
+continuing from /Users/peterhuang/.kiro/crew/workspace-member-mate/audio-decider-data/step2/checkpoints/v1.pt with {'EPOCHS': 1, 'LR': 0.0005, 'P_DROP': 0.45, 'P_DROP_ALIKE': 0.8, 'SEED': 1}
+device mps  MSWC clips 988837  Speech Commands clips 84843  words 14994  pronunciations 17333
+params: sound 1,205,536  word 480,896  none 8,321
+  epoch 0 step 0/4895 word loss 1.038 list loss 0.643  0.0 min
+  epoch 0 step 500/4895 word loss 0.961 list loss 0.517  3.9 min
+  epoch 0 step 1000/4895 word loss 1.073 list loss 0.565  7.8 min
+  epoch 0 step 1500/4895 word loss 1.003 list loss 0.638  11.7 min
+  epoch 0 step 2000/4895 word loss 0.883 list loss 0.539  15.6 min
+  epoch 0 step 2500/4895 word loss 0.932 list loss 0.579  19.3 min
+  epoch 0 step 3000/4895 word loss 1.086 list loss 0.544  23.1 min
+  epoch 0 step 3500/4895 word loss 1.064 list loss 0.460  26.8 min
+  epoch 0 step 4000/4895 word loss 1.074 list loss 0.578  30.6 min
+  epoch 0 step 4500/4895 word loss 0.929 list loss 0.525  34.3 min
+epoch 0: word loss 1.008 list loss 0.560 scale 34.8 37.3 min | quick tune: known_random 0.799  known_alike 0.735  known_none_random 0.998  known_none_alike 0.672  hidden_random 0.746  hidden_alike 0.656  hidden_none_random 0.996  hidden_none_alike 0.573  speech_commands_random 0.968  speech_commands_none_random 0.774  noise_or_quiet 1.000
+done: 37.4 min

@@ -23,6 +23,7 @@ Hidden words are not in the vocabulary, so they never go in (rule 4).
 """
 
 import math
+import sys
 import time
 from pathlib import Path
 
@@ -46,9 +47,17 @@ N_SPEECH, N_QUIET = 224, 32
 SC_SHARE = 0.1               # share of speech clips from Speech Commands
 P_ALIKE = 0.5                # share of lists made of sound-alikes
 P_DROP = 0.3                 # share of speech lists with the right word swapped out
+P_DROP_ALIKE = None          # None: lists with the right word left out use P_ALIKE too
 N_NEGATIVES = 2000           # random vocabulary words added to the word loss each step
 LR = 2e-3
 SEED = 0
+
+# Step 2b (owner, after step 2: "train more for none first"): continue from the
+# step 2 model with many more sound-alike lists where the right word is left out.
+# Speech lists then are: right word in 55% (half sound-alikes), `none` with
+# sound-alikes 36% (was 15%), `none` with random words 9% (was 15%).
+# Run:  uv run python train2.py --from <step 2 checkpoint>
+MORE_NONE = dict(EPOCHS=1, LR=5e-4, P_DROP=0.45, P_DROP_ALIKE=0.8, SEED=1)
 
 
 def place(x, noise_bank):
@@ -88,11 +97,13 @@ def make_batch_lists(labels, uni: Universe, rng):
     for c, r in enumerate(labels):
         if r < 0:
             continue                                            # 10 random words, `none`
-        others = uni.alikes[r] if rng.random() < P_ALIKE else options[c]
+        drop = rng.random() < P_DROP
+        p_alike = P_DROP_ALIKE if drop and P_DROP_ALIKE is not None else P_ALIKE
+        others = uni.alikes[r] if rng.random() < p_alike else options[c]
         # shortcut: a random distractor that is a homophone of the right word is
         # replaced by its neighbour index; rare, and good enough for practice lists.
         others = [w if w not in uni.homo[r] else (w + 1) % V for w in others]
-        if rng.random() < P_DROP:
+        if drop:
             options[c] = others[:N_OPTIONS]                     # right word left out
         else:
             options[c] = [r, *others[:N_OPTIONS - 1]]
@@ -101,6 +112,9 @@ def make_batch_lists(labels, uni: Universe, rng):
 
 
 def main():
+    start_from = sys.argv[2] if sys.argv[1:2] == ["--from"] else None
+    if start_from:
+        globals().update(MORE_NONE)
     torch.manual_seed(SEED)
     rng = np.random.default_rng(SEED)
     CKPT.mkdir(parents=True, exist_ok=True)
@@ -116,6 +130,9 @@ def main():
     noise_bank = torch.from_numpy(np.load(sets2.OUT / "noise_train.npy")).float().to(DEVICE) / 32768
 
     model = Matcher().to(DEVICE)
+    if start_from:
+        model.load_state_dict(torch.load(start_from, map_location=DEVICE)["model"])
+        print(f"continuing from {start_from} with {MORE_NONE}")
     print(f"device {DEVICE}  MSWC clips {len(mswc_rows)}  Speech Commands clips {len(sc_rows)}  "
           f"words {len(uni.words)}  pronunciations {len(uni.table.prons)}")
     print(f"params: sound {count_params(model.sound):,}  word {count_params(model.word):,}  "
