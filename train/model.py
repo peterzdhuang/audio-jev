@@ -88,19 +88,43 @@ class WordEncoder(nn.Module):
     Each sound gets a learned vector of 64 numbers; a 2-layer GRU (a small
     network that reads a sequence in order) reads them both ways, and we
     average its outputs over the real sounds.
-    In: [words, max_len] sound ids, 0 = padding.
+    In: [words, max_len] sound ids, 0 = padding. Padding must only be at the END
+    of a row (phones_to_ids does that).
+
+    Why not nn.GRU(bidirectional=True)? Its backward half starts reading at the
+    last column, so a short word in a batch first reads the padding, and its
+    vector then depends on the longest word in the batch. Here the backward half
+    reads each word reversed within its OWN length, so the padding always comes
+    after the real sounds and cannot change them. A GRU only looks backward in
+    time, so outputs at real sounds never see the padding that follows.
     """
 
     def __init__(self):
         super().__init__()
         self.embed = nn.Embedding(len(PHONES) + 1, 64, padding_idx=PAD)
-        self.gru = nn.GRU(64, 128, num_layers=2, batch_first=True, bidirectional=True)
+        # Two layers; each has a forward GRU and a backward GRU of 128 numbers.
+        self.fwd = nn.ModuleList([nn.GRU(64, 128, batch_first=True), nn.GRU(256, 128, batch_first=True)])
+        self.bwd = nn.ModuleList([nn.GRU(64, 128, batch_first=True), nn.GRU(256, 128, batch_first=True)])
         self.out = nn.Linear(256, EMBED)
+
+    @staticmethod
+    def reverse_index(ids):
+        """Positions that reverse each row within its real length and leave pads in place.
+        A row of length 3 padded to 5 gives [2, 1, 0, 3, 4]."""
+        length = (ids != PAD).sum(1, keepdim=True)                       # [W, 1]
+        t = torch.arange(ids.shape[1], device=ids.device).unsqueeze(0)   # [1, L]
+        return torch.where(t < length, length - 1 - t, t)                # [W, L]
 
     def forward(self, ids):
         mask = (ids != PAD).unsqueeze(-1).float()       # 1 where there is a sound
-        h, _ = self.gru(self.embed(ids))                # [words, len, 256]
-        h = (h * mask).sum(1) / mask.sum(1)             # average over real sounds
+        rev = self.reverse_index(ids).unsqueeze(-1)     # [W, L, 1]
+        x = self.embed(ids)                             # [W, L, 64]
+        for fwd, bwd in zip(self.fwd, self.bwd):
+            f, _ = fwd(x)                                               # left to right
+            b, _ = bwd(x.gather(1, rev.expand(-1, -1, x.shape[2])))     # right to left
+            b = b.gather(1, rev.expand(-1, -1, b.shape[2]))             # back in order
+            x = torch.cat([f, b], dim=2) * mask                         # [W, L, 256]
+        h = x.sum(1) / mask.sum(1)                      # average over real sounds
         return F.normalize(self.out(h), dim=-1)
 
 

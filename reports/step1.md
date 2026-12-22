@@ -151,6 +151,27 @@ said 'completed' -> bridge 0.58, roads 0.18, wooden 0.13, prince 0.04     WRONG
 5. **Several pronunciations.** Use all CMU pronunciations (`wifi` has two), not only the first.
 6. **Tune clips per word** are only up to 20; for hidden words, keep all of them for a tighter interval.
 
+## Fixed after step 1: padding bug in the word encoder
+
+The C++ check found that a word's vector changed with the other words in its batch
+("wife" alone vs next to "internet": cosine 0.988, not 1). The average over sounds
+already skipped padding; the cause was the GRU's backward half, which reads from the
+last column, so a short word read the padding first. Fix (`train/model.py`, `WordEncoder`):
+the backward half reads each word reversed within its own length, so padding always
+comes after the real sounds. Same size (480,896 numbers), still exports to ONNX.
+Check: `train/test_model.py` (same vector alone and padded in a batch; spec rules 10, 11, 16).
+It failed before the fix and passes after. `cpp/tools/check.py` passes on the fixed encoder
+(random weights; largest confidence gap 6.4e-7).
+
+The 98.6% above came from the old encoder. In that score all 2,000 words were encoded in one
+batch, so every word had the same padding each time, and the score stands as measured.
+The step 1 checkpoint does not load into the fixed encoder. Step 2 trains a new model anyway.
+
+**How the scale goes to C++.** Today `cpp/tools/export_random.py` writes `scale.txt`,
+one number: `exp(log_scale)`, capped at 100. C++ multiplies cosines by it before softmax.
+Step 3 adds temperature scaling. The plan (default, owner to confirm) is still one number in
+`scale.txt`: the learned scale divided by the tuned temperature. That way C++ does not change.
+
 ## How to rerun
 
 ```
