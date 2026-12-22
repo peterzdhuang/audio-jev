@@ -1,7 +1,7 @@
-# Audio Decider
+# Audio Jev
 
 Someone says one word into the mic. You give a short list of option words.
-Audio Decider gives a live confidence for each option, plus `none` when the word
+Audio Jev gives a live confidence for each option, plus `none` when the word
 is not on the list. It matches how the word sounds, not what it means. Option
 words can be new words the model never heard in training, as long as they are in
 the CMU Pronouncing Dictionary. Python trains the model once; C++ runs it live.

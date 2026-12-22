@@ -2,7 +2,7 @@
 
 ## What this is
 
-Audio Decider: someone says one word into the mic. Given a short list of
+Audio Jev: someone says one word into the mic. Given a short list of
 option words, it gives a confidence for each option plus `none`, live.
 Python trains the model once; C++ runs it live and as a server.
 

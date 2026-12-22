@@ -1,4 +1,4 @@
-// Audio Decider server (issue #11). Scores with the real cpp/ model (OnnxScorer).
+// Audio Jev server (issue #11). Scores with the real cpp/ model (OnnxScorer).
 //
 //   ws://127.0.0.1:<port>/       live streams (see reports/step6-skeleton.md for the messages)
 //   http://127.0.0.1:<port>/stats live numbers (rule 19)

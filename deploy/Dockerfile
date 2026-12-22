@@ -1,4 +1,4 @@
-# Audio Decider server for a Linux host. Build context = the folder deploy/stage.sh makes:
+# Audio Jev server for a Linux host. Build context = the folder deploy/stage.sh makes:
 #   audio-decider/{server,cpp/src,web}  and  audio-decider-data/{step3c/models,raw/cmudict}
 # The paths match the Mac layout, so server/Makefile's built-in model, dictionary and page paths work as is.
 FROM debian:trixie-slim AS build
