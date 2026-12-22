@@ -1,4 +1,28 @@
+# Python
 .venv/
 __pycache__/
+*.pyc
+
+# Build output
+build/
+
+# Downloaded libraries (ONNX Runtime, miniaudio)
+third_party/
+
+# Model weights and data (kept outside git)
 *.pt
 *.npy
+*.npz
+*.onnx
+*.onnx.data
+models/
+data/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# OS
+.DS_Store
