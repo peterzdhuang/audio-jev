@@ -6,6 +6,8 @@ is not on the list. It matches how the word sounds, not what it means. Option
 words can be new words the model never heard in training, as long as they are in
 the CMU Pronouncing Dictionary. Python trains the model once; C++ runs it live.
 
+**Live:** [web-production-fb7b09d4.up.railway.app](https://web-production-fb7b09d4.up.railway.app)
+
 ## Try it
 
 You need the model folder and the CMU dictionary in `../audio-decider-data/`
@@ -36,28 +38,10 @@ build/live --models ../../audio-decider-data/step3c/models wifi billing phone
 
 ## How it works
 
-Diagram: [docs/architecture.drawio](docs/architecture.drawio) (open in
-[app.diagrams.net](https://app.diagrams.net)). No PNG export yet; the same
-picture as text:
+![Audio Jev architecture](docs/architecture.svg)
 
-```mermaid
-flowchart LR
-  mic[Mic / browser] --> a16[16 kHz audio] --> win[1.5 s window] --> mel[Log-mel 80x151] --> senc[Sound encoder<br>Conformer] --> svec[128-d sound vector]
-  opt[Option words] --> cmu[CMU dictionary] --> ph[Phonemes] --> wenc[Word encoder<br>GRU] --> wvec[128-d word vectors]
-  svec --> cos[Cosine x scale]
-  wvec --> cos
-  svec --> none[None head]
-  cos --> soft[Softmax]
-  none --> soft
-  soft --> conf[Confidences<br>options + none]
-```
-
-```mermaid
-flowchart LR
-  py[Python training<br>PyTorch] --> onnx[ONNX export] --> ort[C++ ONNX Runtime]
-  ort --> live[Live terminal]
-  ort --> ws[WebSocket server] --> web[Web page]
-```
+Source: [docs/architecture.drawio](docs/architecture.drawio) (open in
+[app.diagrams.net](https://app.diagrams.net)).
 
 ## Results
 
