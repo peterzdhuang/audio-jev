@@ -125,3 +125,130 @@ First each head as trained, then lowered to 95% on known random:
 Picked: the whole dictionary. With only the trained words it is better on known words, but it cannot spot a new word
 that is not listed. The margin alone makes the "one close" case worse than today, so it must not be used without the
 unlisted-word check.
+
+## 4. Result on tune: new model vs current Conformer
+
+Same clips and lists for both. 95% intervals re-draw speakers and words, paired. Confidence gap (ECE) in points, each
+model with its own temperature (new: 1.09). Known random was 94.6% as trained, so by the rule in section 3 the `none`
+score was lowered by 0.15. That puts known random at 95.1% **on the same tune clips it was set on**; on new people it can land lower.
+
+| Tune list | Current | New | Change (95%) | Confidence gap, now -> new |
+|---|---|---|---|---|
+| **Known, random** | 92.6 | **95.1** (94.6-95.6) | **+2.5** (+2.2, +2.8) | 4.4 -> 2.0 |
+| Known, sound-alike | 83.6 | 86.0 | **+2.4** (+2.0, +2.7) | 9.6 -> 3.0 |
+| Known, random, left out | 99.3 | 99.3 | +0.1 (-0.0, +0.2) | 1.1 -> 1.0 |
+| **Known, sound-alike, left out** | 46.7 | **69.4** | **+22.7** (+21.9, +23.6) | 15.7 -> 6.4 |
+| **Hidden, random** | 90.3 | **92.4** (90.7-93.8) | **+2.1** (+1.0, +3.0) | 4.6 -> 2.7 |
+| Hidden, sound-alike | 76.0 | 76.7 | +0.7 (-0.9, +2.2) | 9.8 -> 1.9 |
+| Hidden, random, left out | 98.4 | 98.6 | +0.2 (-0.1, +0.6) | 1.9 -> 2.1 |
+| **Hidden, sound-alike, left out** | 33.3 | **52.6** | **+19.3** (+16.9, +21.6) | 24.1 -> 14.9 |
+| Speech Commands, random | 97.7 | 98.3 | **+0.5** (+0.1, +1.1) | 3.0 -> 0.4 |
+| Speech Commands, left out | 82.5 | 92.7 | **+10.2** (+7.5, +13.1) | 1.2 -> 0.4 |
+| Only noise or quiet (104) | 100 | 100 | 0 | 0.5 -> 1.2 |
+
+No list has a lower score. Eight of eleven are better with the interval above 0.
+
+**What helped.** Longer training alone (with the old kind of `none` part, moved so known random equals today's 92.6%):
+
+| | Known alike | Known alike, left out | Hidden random | Hidden alike | Hidden alike, left out | SC left out |
+|---|---|---|---|---|---|---|
+| Current | 83.6 | 46.7 | 90.3 | 76.0 | 33.3 | 82.5 |
+| Longer training only | 86.2 | 58.0 | 89.0 | 77.1 | 41.0 | 81.6 |
+| Longer training + new `none` | 83.3 | 78.5 | 88.1 | 72.9 | 65.1 | 94.4 |
+
+Both parts help known sound-alike lists. Longer training was 1.3 points worse on hidden random at the same setting.
+The parts inside the training run (speed, SpecAugment, list mix) were not tested one by one.
+
+### Against the spec goals (tune only, not a test)
+
+| Goal | New model, tune | |
+|---|---|---|
+| Right on top, 95% known | 95.1 | reached, by setting `none` on tune |
+| Right on top, 85% new words | 92.4 | reached |
+| `none`, 90%: random lists | 99.3 known, 98.6 hidden, 92.7 Speech Commands | reached |
+| `none`, 90%: sound-alike lists | 69.4 known, 52.6 hidden | **not reached** |
+| Confidence gap under 3, known | 2.0 random; 2.99 alike; 6.4 alike, left out | random reached, alike only just; alike, left out **not** |
+| Confidence gap under 5, new words | 2.7 random; 1.9 alike; 14.9 alike, left out | random and alike reached; alike, left out **not** |
+| Time per update under 20 ms | 11.1-12.8 ms middle, 14.1 ms slowest 5% (Mac) | reached |
+
+Not measured: time to show, false alarms in talk or TV.
+
+### Other list sizes and room noise
+
+8,000 tune clips of each kind, current -> new. The `none` head was trained on lists of 10 only.
+"One close" = right word left out, 1 sound-alike, the rest random.
+
+| Words, list | Random | Sound-alike | Random, left out | Sound-alike, left out | One close, left out |
+|---|---|---|---|---|---|
+| Known, 3 options | 92.9 -> 96.5 | 88.8 -> 90.5 | 99.8 -> 99.8 | 63.2 -> 79.8 | 78.4 -> 81.8 |
+| Known, 10 options | 92.8 -> 95.4 | 84.0 -> 86.5 | 99.2 -> 99.4 | 47.1 -> 69.6 | 78.1 -> 84.8 |
+| Known, 20 options | 92.7 -> 94.8 | 84.0 -> 86.5 | 98.4 -> 98.7 | 46.9 -> 69.4 | 77.5 -> 85.6 |
+| Known, 10 options, noise 10 dB | 88.3 -> 92.9 | 77.2 -> 80.7 | 98.9 -> 99.0 | 45.4 -> 63.2 | 76.7 -> 81.2 |
+| Hidden, 3 options | 90.6 -> 94.4 | 85.1 -> 85.5 | 99.4 -> 99.3 | 55.2 -> 69.9 | 73.7 -> 75.1 |
+| Hidden, 10 options | 90.5 -> 92.5 | 76.2 -> 76.8 | 98.4 -> 98.6 | 33.6 -> 52.4 | 73.1 -> 78.5 |
+| Hidden, 20 options | 90.2 -> 91.4 | 76.1 -> 76.6 | 97.1 -> 97.6 | 33.4 -> 52.3 | 72.1 -> 78.9 |
+| Hidden, 10 options, noise 10 dB | 84.4 -> 88.9 | 68.4 -> 70.6 | 98.0 -> 97.9 | 33.5 -> 47.2 | 71.5 -> 74.5 |
+
+## 5. C++ and speed
+
+- Exported to `audio-decider-data/accuracy/models/`. `cpp/tools/check.py`: **PASS** (largest confidence gap 1.5e-6, limit 0.01;
+  same top on all 11 clips). The current Conformer still passes with the changed C++ too.
+- Real server, 1 stream, 6 options, 3 runs each, taken in turns, Mac:
+
+| ms per update | Middle (p50) | Slowest 5% (p95) |
+|---|---|---|
+| Current | 9.9, 10.1, 7.2 | 12.9, 14.1, 10.0 |
+| New | 12.8, 11.1, 11.7 | 14.1, 13.8, 13.4 |
+
+- **Railway risk:** the current model's middle time there was 16.4 ms and its slowest 5% was 24.3 ms (`reports/deployed.md`),
+  so its slow updates are already over 20 ms. The new one adds about 1 to 4 ms on the Mac; Railway was not measured.
+- The models folder grows by 61 MB (the word bank), and the server holds it in memory.
+- `deploy/stage.sh` does **not** copy `bank.f32` and `bank_sounds.txt` yet. It must before this model is deployed.
+
+**Single clips** (C++, one clip each, so only a hint):
+
+| Said | Options | Current | New | Spec |
+|---|---|---|---|---|
+| for | four, five | none 46%, four 40% | four 68%, none 32% | four |
+| wife | wifi, billing, phone | none 90%, wifi 10% | none 59%, wifi 41% | none |
+| internet | wifi, billing, phone | none 100% | none 100% | none |
+| five | five, fine, nine, wifi | none 77%, five 23% | none 90%, five 10% | five |
+
+## 6. Next step
+
+**Frozen test: not scored.** It can only be used once, so it waits for the owner's choice on a teacher.
+
+What is left is sound-alike lists with the word left out (69% and 53%, goal 90%). The model does not fully fit even its
+training clips (section 1), so a stronger, pretrained sound encoder is the likely next lever. How much it would gain
+was not measured. Speed below is the same network shape with random weights, 1.5 s of sound, 1 CPU thread, PyTorch:
+
+| Option | Encoder numbers | Time | License | Note |
+|---|---|---|---|---|
+| Current Conformer | 2.2 M | 1.4 ms | ours | |
+| Whisper-tiny encoder, used directly | 7.6 M | 2.1 ms | Apache 2.0 | small enough to run live; needs its own spectrogram settings in C++ |
+| WavLM-base / HuBERT-base, used directly | 94 M | 34 ms | see below / Apache 2.0 | too slow for 20 ms |
+| WavLM-base as teacher only | 94 M | no live cost | CC BY-SA 3.0 (`reports/teacher.md`) | about 4 h per pass to train, then scoring the clips, then a new student run; share-alike question open |
+
+Recommendation: try fine-tuning the **Whisper-tiny encoder directly** before the WavLM teacher. It is one training job
+instead of three, small enough to run live, and has a clear license.
+
+**For the owner to settle:** SPEC.md says `none` looks "at the sound alone". The new `none` also looks at the options.
+SPEC.md was not changed.
+
+**Not done or not checked:** no clip was listened to; the training changes were not tested one by one; Railway speed, time to
+show and false alarms were not measured.
+
+## How to rerun
+
+```
+cd audio-decider/train      # A = ../../audio-decider-data/accuracy, C = ../../audio-decider-data/step3c
+uv run python final.py                                                  # once; refuses after it is frozen
+uv run python train2.py --round $C/checkpoints/last.pt                  # 209 min
+uv run python fit_none.py $A/checkpoints/last.pt $A/checkpoints/new.pt
+uv run python evaluate2.py $A/checkpoints/new.pt $A/tune_logits.npz
+uv run python fit_none.py --shift $A/checkpoints/new.pt $A/tune_logits.npz      # then evaluate2.py again
+uv run python calibrate.py $A/tune_logits.npz $A ../reports/accuracy_tune_calibration.png
+uv run python compare.py $C/tune_logits.npz $A/tune_logits.npz 1.385 1.09 $A/compare_tune.json
+uv run python export.py $A/models $A/checkpoints/new.pt $A/temperature.json
+uv run python final_once.py $A/checkpoints/new.pt $A/temperature.json   # once, only on the owner's go
+```

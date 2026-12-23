@@ -1,0 +1,71 @@
+continuing from ../../audio-decider-data/step3c/checkpoints/last.pt with {'ARCH': 'conformer', 'EPOCHS': 6, 'LR': 0.0007, 'SEED': 2, 'P_ALIKE': 0.6, 'P_MIX': 0.2, 'SPEED': 0.1, 'SPEC_MASK': (10, 5), 'ALIKES_IN_WORD_LOSS': True, 'N_NEGATIVES': 1000, 'CKPT': PosixPath('/Users/peterhuang/.kiro/crew/workspace-member-mate/worktrees/mate/audio-decider-data/accuracy/checkpoints')}
+arch conformer  LR 0.0007  checkpoints /Users/peterhuang/.kiro/crew/workspace-member-mate/worktrees/mate/audio-decider-data/accuracy/checkpoints
+device mps  MSWC clips 988837  Speech Commands clips 84843  words 14994  pronunciations 17333
+params: sound 2,174,224  word 480,896  none 8,321
+  epoch 0 step 0/4895 word loss 1.043 list loss 0.536  0.0 min
+  epoch 0 step 500/4895 word loss 1.239 list loss 0.689  3.9 min
+  epoch 0 step 1000/4895 word loss 1.221 list loss 0.667  9.1 min
+  epoch 0 step 1500/4895 word loss 1.360 list loss 0.636  13.4 min
+  epoch 0 step 2000/4895 word loss 1.223 list loss 0.569  17.5 min
+  epoch 0 step 2500/4895 word loss 1.358 list loss 0.622  21.8 min
+  epoch 0 step 3000/4895 word loss 1.174 list loss 0.561  26.0 min
+  epoch 0 step 3500/4895 word loss 1.015 list loss 0.555  30.1 min
+  epoch 0 step 4000/4895 word loss 1.025 list loss 0.512  33.6 min
+  epoch 0 step 4500/4895 word loss 1.098 list loss 0.633  37.0 min
+epoch 0: word loss 1.194 list loss 0.613 scale 33.1 39.7 min | quick tune: known_random 0.848  known_alike 0.767  known_none_random 0.996  known_none_alike 0.565  hidden_random 0.829  hidden_alike 0.714  hidden_none_random 0.989  hidden_none_alike 0.428  speech_commands_random 0.970  speech_commands_none_random 0.875  noise_or_quiet 1.000
+  epoch 1 step 0/4895 word loss 1.241 list loss 0.694  39.9 min
+  epoch 1 step 500/4895 word loss 1.081 list loss 0.610  43.2 min
+  epoch 1 step 1000/4895 word loss 1.026 list loss 0.489  46.7 min
+  epoch 1 step 1500/4895 word loss 1.061 list loss 0.617  50.1 min
+  epoch 1 step 2000/4895 word loss 1.127 list loss 0.614  53.5 min
+  epoch 1 step 2500/4895 word loss 1.128 list loss 0.548  56.9 min
+  epoch 1 step 3000/4895 word loss 1.135 list loss 0.566  60.4 min
+  epoch 1 step 3500/4895 word loss 0.986 list loss 0.497  63.8 min
+  epoch 1 step 4000/4895 word loss 0.889 list loss 0.540  67.2 min
+  epoch 1 step 4500/4895 word loss 1.134 list loss 0.597  70.7 min
+epoch 1: word loss 1.078 list loss 0.567 scale 33.9 73.4 min | quick tune: known_random 0.902  known_alike 0.825  known_none_random 0.997  known_none_alike 0.520  hidden_random 0.865  hidden_alike 0.730  hidden_none_random 0.991  hidden_none_alike 0.388  speech_commands_random 0.974  speech_commands_none_random 0.771  noise_or_quiet 1.000
+  epoch 2 step 0/4895 word loss 1.029 list loss 0.466  73.6 min
+  epoch 2 step 500/4895 word loss 0.901 list loss 0.565  77.0 min
+  epoch 2 step 1000/4895 word loss 0.902 list loss 0.567  80.4 min
+  epoch 2 step 1500/4895 word loss 0.921 list loss 0.407  83.8 min
+  epoch 2 step 2000/4895 word loss 1.162 list loss 0.618  87.3 min
+  epoch 2 step 2500/4895 word loss 0.970 list loss 0.578  90.7 min
+  epoch 2 step 3000/4895 word loss 0.908 list loss 0.501  94.1 min
+  epoch 2 step 3500/4895 word loss 0.870 list loss 0.528  97.6 min
+  epoch 2 step 4000/4895 word loss 1.058 list loss 0.595  101.0 min
+  epoch 2 step 4500/4895 word loss 0.839 list loss 0.395  104.5 min
+epoch 2: word loss 0.967 list loss 0.521 scale 34.8 107.2 min | quick tune: known_random 0.880  known_alike 0.808  known_none_random 0.998  known_none_alike 0.615  hidden_random 0.841  hidden_alike 0.729  hidden_none_random 0.990  hidden_none_alike 0.479  speech_commands_random 0.978  speech_commands_none_random 0.805  noise_or_quiet 1.000
+  epoch 3 step 0/4895 word loss 1.110 list loss 0.629  107.4 min
+  epoch 3 step 500/4895 word loss 0.878 list loss 0.511  110.8 min
+  epoch 3 step 1000/4895 word loss 0.932 list loss 0.507  114.2 min
+  epoch 3 step 1500/4895 word loss 0.934 list loss 0.405  117.6 min
+  epoch 3 step 2000/4895 word loss 1.008 list loss 0.482  121.0 min
+  epoch 3 step 2500/4895 word loss 0.772 list loss 0.394  124.5 min
+  epoch 3 step 3000/4895 word loss 0.890 list loss 0.417  127.9 min
+  epoch 3 step 3500/4895 word loss 0.887 list loss 0.496  131.4 min
+  epoch 3 step 4000/4895 word loss 0.811 list loss 0.491  134.8 min
+  epoch 3 step 4500/4895 word loss 0.753 list loss 0.420  138.3 min
+epoch 3: word loss 0.871 list loss 0.479 scale 35.8 141.0 min | quick tune: known_random 0.912  known_alike 0.844  known_none_random 0.997  known_none_alike 0.608  hidden_random 0.870  hidden_alike 0.751  hidden_none_random 0.991  hidden_none_alike 0.451  speech_commands_random 0.980  speech_commands_none_random 0.873  noise_or_quiet 1.000
+  epoch 4 step 0/4895 word loss 0.838 list loss 0.502  141.2 min
+  epoch 4 step 500/4895 word loss 0.919 list loss 0.470  144.6 min
+  epoch 4 step 1000/4895 word loss 0.629 list loss 0.437  148.0 min
+  epoch 4 step 1500/4895 word loss 0.824 list loss 0.481  151.4 min
+  epoch 4 step 2000/4895 word loss 0.616 list loss 0.363  154.9 min
+  epoch 4 step 2500/4895 word loss 1.095 list loss 0.596  158.3 min
+  epoch 4 step 3000/4895 word loss 0.786 list loss 0.482  161.8 min
+  epoch 4 step 3500/4895 word loss 0.664 list loss 0.352  165.2 min
+  epoch 4 step 4000/4895 word loss 0.745 list loss 0.381  168.6 min
+  epoch 4 step 4500/4895 word loss 0.796 list loss 0.415  172.1 min
+epoch 4: word loss 0.797 list loss 0.446 scale 36.5 174.8 min | quick tune: known_random 0.892  known_alike 0.833  known_none_random 0.999  known_none_alike 0.655  hidden_random 0.847  hidden_alike 0.749  hidden_none_random 0.994  hidden_none_alike 0.515  speech_commands_random 0.983  speech_commands_none_random 0.849  noise_or_quiet 1.000
+  epoch 5 step 0/4895 word loss 0.799 list loss 0.445  175.0 min
+  epoch 5 step 500/4895 word loss 0.803 list loss 0.500  178.4 min
+  epoch 5 step 1000/4895 word loss 0.535 list loss 0.387  181.8 min
+  epoch 5 step 1500/4895 word loss 0.596 list loss 0.308  185.2 min
+  epoch 5 step 2000/4895 word loss 0.752 list loss 0.455  188.7 min
+  epoch 5 step 2500/4895 word loss 0.778 list loss 0.391  192.1 min
+  epoch 5 step 3000/4895 word loss 0.755 list loss 0.449  195.6 min
+  epoch 5 step 3500/4895 word loss 0.609 list loss 0.392  199.0 min
+  epoch 5 step 4000/4895 word loss 0.779 list loss 0.359  202.5 min
+  epoch 5 step 4500/4895 word loss 0.747 list loss 0.368  206.1 min
+epoch 5: word loss 0.758 list loss 0.429 scale 36.7 208.9 min | quick tune: known_random 0.897  known_alike 0.838  known_none_random 0.998  known_none_alike 0.641  hidden_random 0.845  hidden_alike 0.743  hidden_none_random 0.994  hidden_none_alike 0.506  speech_commands_random 0.984  speech_commands_none_random 0.855  noise_or_quiet 1.000
+done: 209.1 min
