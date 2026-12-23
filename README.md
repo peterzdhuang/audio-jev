@@ -8,6 +8,8 @@ the CMU Pronouncing Dictionary. Python trains the model once; C++ runs it live.
 
 **Live:** [web-production-fb7b09d4.up.railway.app](https://web-production-fb7b09d4.up.railway.app)
 
+![The web page while listening](docs/page.png)
+
 ## Try it
 
 You need the model folder and the CMU dictionary in `../audio-decider-data/`

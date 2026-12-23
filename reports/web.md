@@ -27,13 +27,13 @@ Then open **http://127.0.0.1:8765** in Chrome, Safari or Firefox. Allow the mic.
 | "wifi" ... pause ... "billing" | wifi billing phone | wifi, then billing |
 | anything | wifi qzxvbn | red error: `word missing from the sounds dictionary: qzxvbn` |
 
-"Use these options" swaps the list while listening. Bars hold a word for about 1.5 s (the window).
+Changing the option words while listening applies at once. Bars hold a word for 2.5 s.
 
 ## How it works
 
 | Part | File | Job |
 |---|---|---|
-| Page | `web/index.html` | Options box, Start/Stop, bars, error line. Plain HTML + JS |
+| Page | `web/index.html` | Option chips, Start/Stop with mic level, bars, errors by their cause. Plain HTML + JS |
 | Mic to 16 kHz | `web/worklet.js` | AudioWorklet. Asks the browser for 16 kHz; resamples itself if it can't. Sends 16-bit chunks, 100 ms each |
 | Server | `server/server.cpp` | Same messages as before: text `{"options": [...]}`, binary 16-bit 16 kHz audio; replies `{"confidences": {...}}` or `{"error": "..."}`. New: `GET /` and `GET /worklet.js` serve the page (only those two files). 127.0.0.1 only |
 | Scorer | `cpp/src/model.cpp` | Now the product's math (below) |

@@ -2,66 +2,173 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Audio Jev</title>
+<link rel="icon" href="data:,">
 <style>
-  body { font: 16px system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
-  textarea { width: 100%; font: inherit; }
-  button { font: inherit; padding: .4rem 1rem; margin: .5rem .5rem .5rem 0; }
-  #error { color: #b00020; min-height: 1.4em; }
-  #last { font-weight: 600; min-height: 1.4em; margin-top: .5rem; }
-  #status { color: #666; font-size: .9em; }
-  .row { display: grid; grid-template-columns: 9rem 1fr 4rem; gap: .5rem; align-items: center; margin: .3rem 0; }
-  .bar { background: #e6e6e6; height: 1.2rem; border-radius: 3px; overflow: hidden; }
-  .fill { background: #3b6fd8; height: 100%; width: 0; transition: width 250ms ease-out; }
-  .none .fill { background: #888; }
+  :root { --ink: #1d1d1d; --muted: #6b6b6b; --line: #d8d8d8; --accent: #1a7f5a; --accent-soft: #a9d3c1; --err: #b3261e; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); max-width: 36rem; margin: 2.5rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 2rem 0 .5rem; font-weight: 600; }
+  p { margin: 0; }
+  .help { color: var(--muted); }
+  .help b { color: var(--ink); font-weight: 600; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .err { color: var(--err); font-size: .9rem; min-height: 1.3em; margin-top: .4rem; }
+
+  /* Options */
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: .4rem; min-height: 2.9rem; cursor: text; }
+  .chips:focus-within { border-color: var(--ink); }
+  .chip { display: inline-flex; align-items: center; gap: .2rem; background: #f1f1f1; border-radius: 4px; padding: .15rem .2rem .15rem .55rem; }
+  .chip.bad { background: #fbe4e2; color: var(--err); text-decoration: line-through; }
+  .chip button { border: 0; background: none; padding: 0 .35rem; font-size: 1.1rem; line-height: 1; color: var(--muted); }
+  .chip button:hover { color: var(--ink); }
+  #word { flex: 1; min-width: 7rem; border: 0; outline: 0; font: inherit; padding: .2rem; }
+  .examples { margin-top: .5rem; font-size: .9rem; color: var(--muted); }
+  .examples button { border: 0; background: none; padding: 0; margin-left: .6rem; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* Mic */
+  .mic { display: flex; align-items: center; gap: 1rem; margin-top: 1.75rem; }
+  #start { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: .8rem 1.6rem; font-size: 1.05rem; font-weight: 600; min-width: 11rem; }
+  #start.on { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+  .state { font-size: .9rem; color: var(--muted); }
+  .state .dot { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: #bbb; margin-right: .35rem; vertical-align: .05em; }
+  .state.on .dot { background: var(--accent); }
+  .state.bad .dot { background: var(--err); }
+  .level { height: 4px; background: #eee; border-radius: 2px; margin-top: .35rem; width: 9rem; overflow: hidden; }
+  .level div { height: 100%; width: 0; background: var(--accent); }
+
+  /* Bars */
+  .row { display: grid; grid-template-columns: minmax(5rem, 9rem) 1fr 3rem; gap: .75rem; align-items: center; padding: .3rem 0; color: var(--muted); }
+  .bar { background: #efefef; height: .9rem; border-radius: 2px; overflow: hidden; }
+  .fill { background: var(--accent-soft); height: 100%; width: 0; transition: width 250ms ease-out; }
   .pct { text-align: right; font-variant-numeric: tabular-nums; }
+  .row.top { color: var(--ink); font-weight: 600; }
+  .row.top .fill { background: var(--accent); }
+  .row.none .fill { background: #c9c9c9; }
+  .row.none.top .fill { background: #8a8a8a; }
+  .row.none .name { font-style: italic; }
+  #heard { margin-top: .6rem; min-height: 1.4em; }
+
+  .try { margin: .4rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .9rem; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  footer a { color: inherit; }
+
+  @media (max-width: 28rem) {
+    body { margin-top: 1.5rem; }
+    .mic { flex-direction: column; align-items: stretch; gap: .6rem; }
+    #start { width: 100%; }
+    .row { grid-template-columns: 6.5rem 1fr 2.8rem; gap: .5rem; }
+  }
 </style>
 </head>
 <body>
 <h1>Audio Jev</h1>
-<p>Type 2 to 20 one-word options. Press Start and say one word.
-It matches the word you say, not its meaning.</p>
+<p class="help"><b>Say one word.</b> It matches the sound, not the meaning.</p>
 
-<label for="options">Options (spaces, commas or new lines)</label>
-<textarea id="options" rows="3">wifi billing phone</textarea>
-<button id="start">Start</button>
-<button id="set" disabled>Use these options</button>
-<div id="error" role="alert"></div>
-<div id="bars" aria-live="off"></div>
-<div id="last"></div>
-<div id="status"></div>
+<h2>Options</h2>
+<div class="chips" id="chips">
+  <input id="word" aria-label="Add an option word" placeholder="type a word, press Enter" autocomplete="off" autocapitalize="off" spellcheck="false">
+</div>
+<div class="examples">Examples:<button data-set="wifi billing phone">wifi billing phone</button><button data-set="one two three four five">one two three four five</button><button data-set="yes no maybe">yes no maybe</button></div>
+<div class="err" id="opt-err" role="alert"></div>
+
+<div class="mic">
+  <button id="start">Start mic</button>
+  <div>
+    <div class="state" id="state"><span class="dot"></span><span id="state-text">Mic off</span></div>
+    <div class="level" aria-hidden="true"><div id="level"></div></div>
+  </div>
+</div>
+<div class="err" id="mic-err" role="alert"></div>
+
+<h2>What it heard</h2>
+<div id="bars"></div>
+<div id="heard"></div>
+
+<h2>Try</h2>
+<ul class="try">
+  <li>"wifi" with wifi billing phone: wifi on top</li>
+  <li>"wife" or "internet": none of these</li>
+  <li>"four" with one two three four five</li>
+</ul>
+
+<footer>Runs in your browser and a small C++ server. Audio is not stored. <a href="https://github.com/peterzdhuang/audio-jev">Code on GitHub</a></footer>
 
 <script>
 const $ = (id) => document.getElementById(id);
-let ws = null, ctx = null, stream = null;
+let ws = null, ctx = null, stream = null, levelTimer = 0;
+let words = [];
 
-const options = () => $("options").value.split(/[\s,]+/).filter(Boolean);
-const showError = (text) => { $("error").textContent = text; };
-
-function sendOptions() {
-  showError("");
-  held = null; $("last").textContent = "";
-  ws.send(JSON.stringify({ options: options() }));
+// ---- Options as chips ----
+function renderChips(bad) {
+  $("chips").querySelectorAll(".chip").forEach((c) => c.remove());
+  for (const w of words) {
+    const chip = document.createElement("span");
+    chip.className = "chip" + (w === bad ? " bad" : "");
+    chip.textContent = w;
+    const x = document.createElement("button");
+    x.textContent = "×";
+    x.setAttribute("aria-label", "Remove " + w);
+    x.onclick = (e) => { e.stopPropagation(); setWords(words.filter((v) => v !== w)); };
+    chip.appendChild(x);
+    $("chips").insertBefore(chip, $("word"));
+  }
 }
 
+function setWords(list) {
+  words = [...new Set(list.map((w) => w.trim().toLowerCase()).filter(Boolean))];
+  renderChips();
+  held = null; $("heard").textContent = "";
+  draw(Object.fromEntries([...words, "none"].map((n) => [n, 0])));
+  optionsChanged();
+}
+
+function addTyped() {
+  const parts = $("word").value.split(/[\s,]+/).filter(Boolean);
+  $("word").value = "";
+  if (parts.length) setWords([...words, ...parts]);
+}
+
+$("word").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " " || e.key === ",") { e.preventDefault(); addTyped(); }
+  else if (e.key === "Backspace" && !$("word").value && words.length) setWords(words.slice(0, -1));
+});
+$("word").addEventListener("blur", addTyped);
+$("word").addEventListener("paste", () => setTimeout(addTyped));
+$("chips").onclick = () => $("word").focus();
+document.querySelectorAll("[data-set]").forEach((b) => { b.onclick = () => setWords(b.dataset.set.split(" ")); });
+
+// Changes apply while listening. The server allows 2 option changes a second,
+// so a change is sent after a short pause.
+let sendTimer = 0;
+function optionsChanged() {
+  $("opt-err").textContent = words.length < 2 ? "Add at least 2 words." : "";
+  clearTimeout(sendTimer);
+  if (ws && ws.readyState === WebSocket.OPEN && words.length >= 2) sendTimer = setTimeout(sendOptions, 600);
+}
+function sendOptions() { ws.send(JSON.stringify({ options: words })); }
+
+// ---- Bars ----
 // Display hold: when a word (not `none`) is on top, keep showing that moment for HOLD_MS,
 // so the bars don't vanish ~0.5 s after the word. Live scores keep coming; only the drawing waits.
 const HOLD_MS = 2500;
 let held = null, heldAt = 0;
+const topOf = (c) => Object.keys(c).reduce((a, b) => (c[a] >= c[b] ? a : b));
 function onScores(conf) {
-  const top = Object.keys(conf).reduce((a, b) => (conf[a] >= conf[b] ? a : b));
+  const top = topOf(conf);
   const now = performance.now();
   const holding = held && now - heldAt < HOLD_MS;
   if (top !== "none") {
     // A word is on top: show it, and hold it (a stronger moment of the same word refreshes the hold).
-    if (!holding || conf[top] >= held[top] || top !== heldTop(held)) { held = conf; heldAt = now; }
-    $("last").textContent = `Last word: ${top} (${(100 * conf[top]).toFixed(0)}%)`;
+    if (!holding || conf[top] >= held[top] || top !== topOf(held)) { held = conf; heldAt = now; }
+    $("heard").textContent = `Last word: ${top} (${(100 * conf[top]).toFixed(0)}%)`;
     draw(held);
   } else {
     draw(holding ? held : conf);
   }
 }
-const heldTop = (c) => Object.keys(c).reduce((a, b) => (c[a] >= c[b] ? a : b));
 
 // One row per name, in the order the server sends them: the options, then `none`.
 function draw(conf) {
@@ -74,25 +181,52 @@ function draw(conf) {
       const row = document.createElement("div");
       row.className = "row" + (name === "none" ? " none" : "");
       row.innerHTML = '<span class="name"></span><div class="bar"><div class="fill"></div></div><span class="pct"></span>';
-      row.querySelector(".name").textContent = name;
+      row.querySelector(".name").textContent = name === "none" ? "none of these" : name;
       bars.appendChild(row);
     }
   }
+  const any = names.some((n) => conf[n] > 0), top = topOf(conf);
   names.forEach((name, i) => {
     const row = bars.children[i], p = conf[name];
+    row.classList.toggle("top", any && name === top);
     row.querySelector(".fill").style.width = (100 * p).toFixed(1) + "%";
-    row.querySelector(".pct").textContent = (100 * p).toFixed(0) + "%";
+    row.querySelector(".pct").textContent = any ? (100 * p).toFixed(0) + "%" : "–";
   });
 }
 
+// ---- Mic state and errors ----
+function setState(kind, text) {
+  $("state").className = "state" + (kind ? " " + kind : "");
+  $("state-text").textContent = text;
+}
+function micError(text) { $("mic-err").textContent = text; setState("bad", "Mic off"); }
+
+// Server errors go next to what caused them: option errors under the options, the rest under the mic.
+function serverError(text) {
+  if (text === "busy") return micError("The server is full right now. Try again in a minute.");
+  const missing = text.match(/sounds dictionary: (\S+)/);
+  if (missing) {
+    renderChips(missing[1]);
+    $("opt-err").textContent = `"${missing[1]}" is not in the dictionary. Remove it or try another word.`;
+    return;
+  }
+  if (/option/.test(text)) { $("opt-err").textContent = text; return; }
+  $("mic-err").textContent = text;
+}
+
 async function start() {
-  showError("");
+  $("mic-err").textContent = "";
+  if (words.length < 2) { $("opt-err").textContent = "Add at least 2 words first."; return; }
+  setState("", "Starting…");
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
   } catch (e) {
-    return showError("Could not open the mic: " + e.message);
+    stream = null;
+    return micError(e.name === "NotAllowedError"
+      ? "The mic is blocked. Allow it for this site (icon in the address bar), then press Start again."
+      : "Could not open the mic: " + e.message);
   }
   // Ask the browser for 16 kHz; if it can't connect the mic at that rate, use its own rate
   // and let the worklet resample.
@@ -109,35 +243,52 @@ async function start() {
   const node = new AudioWorkletNode(ctx, "to-16k");
   source.connect(node);
 
+  // Small level meter, so people see the mic hears them.
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  source.connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  levelTimer = setInterval(() => {
+    analyser.getFloatTimeDomainData(buf);
+    let s = 0; for (const v of buf) s += v * v;
+    $("level").style.width = Math.min(100, Math.sqrt(s / buf.length) * 400).toFixed(0) + "%";
+  }, 60);
+
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/`);  // https page needs wss
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     sendOptions();
-    node.port.onmessage = (e) => { if (ws.readyState === WebSocket.OPEN) ws.send(e.data); };
-    $("set").disabled = false;
-    $("status").textContent = `Listening. Mic at ${ctx.sampleRate} Hz.`;
+    node.port.onmessage = (e) => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(e.data); };
+    setState("on", "Listening – say a word");
   };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    if (msg.error) showError(msg.error);
+    if (msg.error) serverError(msg.error);
     else if (msg.confidences) onScores(msg.confidences);
   };
-  ws.onclose = () => stop("Disconnected from the server.");
+  ws.onclose = () => {
+    const shown = $("mic-err").textContent;  // e.g. "server is full", sent just before the close
+    stop();
+    micError(shown || "Lost the connection to the server. Press Start to try again.");
+  };
   $("start").textContent = "Stop";
+  $("start").classList.add("on");
 }
 
-function stop(note) {
+function stop() {
+  clearTimeout(sendTimer); clearInterval(levelTimer);
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
   if (stream) stream.getTracks().forEach((t) => t.stop());
   if (ctx) ctx.close();
   stream = ctx = null;
-  $("set").disabled = true;
-  $("start").textContent = "Start";
-  $("status").textContent = typeof note === "string" ? note : "Stopped.";
+  $("level").style.width = "0";
+  $("start").textContent = "Start mic";
+  $("start").classList.remove("on");
+  setState("", "Mic off");
 }
 
-$("start").onclick = () => (ws ? stop() : start());
-$("set").onclick = sendOptions;
+$("start").onclick = () => (stream ? stop() : start());
+setWords(["wifi", "billing", "phone"]);
 </script>
 </body>
 </html>
