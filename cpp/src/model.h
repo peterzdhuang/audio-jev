@@ -19,6 +19,7 @@ struct OptionVectors {
   std::vector<float> vectors;  // [pronunciations x 128]
   std::vector<int> option;     // [pronunciations]
   size_t count = 0;            // number of options
+  std::vector<int> bank_rows;  // word bank rows that are a pronunciation of an option, sorted
 };
 
 // Rules 2 and 6: at least 2 options, none twice. Options must be normalized first.
@@ -28,6 +29,8 @@ void check_options(const std::vector<std::string>& options);
 class Model {
  public:
   // models_dir holds sound_encoder.onnx, word_encoder.onnx, none_score.onnx and scale.txt.
+  // When none_score.onnx also looks at the option list (train/model.py ListNone), also the word bank:
+  // bank_sounds.txt (one pronunciation per line) and bank.f32 (its word vector, 128 floats, same order).
   // The temperature is already folded into scale.txt and none_score.onnx (train/export.py).
   // threads: ONNX Runtime threads per call (0 = its default, all cores). A server that already
   // runs many calls side by side passes 1, so the calls don't fight over cores.
@@ -42,9 +45,13 @@ class Model {
   std::vector<double> confidences(std::vector<float>& spectrogram, const OptionVectors& options);
 
  private:
+  float best_unlisted(const std::vector<float>& sound, const OptionVectors& options) const;
+
   Ort::Env env_;
   Ort::SessionOptions opts_;
   Ort::Session sound_, word_, none_;
   double scale_;
   std::unordered_map<std::string, std::vector<std::vector<std::string>>> dict_;  // word -> pronunciations
+  std::vector<float> bank_;                         // [bank size x 128]; empty = `none` sees the sound alone
+  std::unordered_map<std::string, int> bank_row_;   // pronunciation ("W AY F") -> its row in bank_
 };

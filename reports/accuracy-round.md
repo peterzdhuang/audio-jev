@@ -80,3 +80,48 @@ Limits:
   or fresh. None was ever trained or tuned on. No unheard test speakers are left.
 - final_b is mostly rare words with 1 or 2 clips each. `wifi` and `billing` have no unused clips left.
 - No unused Speech Commands clips or noise are left, so words said alone cannot be tested again.
+
+## 3. What was tried
+
+**One training run** (`train/train2.py --round`): continue from the current Conformer for 6 more passes (9 in all),
+same size and same clips.
+
+| Change | Before | Now |
+|---|---|---|
+| Passes | 3 | 9 |
+| Learning rate | peak 1e-3, down to 0 | a second round, peak 7e-4, down to 0 |
+| Lists of sound-alikes | 50% all, 50% random | 60% all, 20% some, 20% random |
+| Word loss | 2,000 random words | 1,000 random words + every clip's 10 sound-alikes |
+| Noise, loudness, place in window | on | on, unchanged |
+| Speed change | off | up to 10% |
+| SpecAugment | off | light: half the clips lose up to 10 bands, half lose up to 50 ms |
+
+**A new `none` score** (`train/fit_none.py`), fitted after that on training clips with the encoders frozen. It sees the
+sound, the best option, its margin over the second, and the best word that is **not** listed, out of the whole sounds
+dictionary (about 115,000 pronunciations).
+
+Rule for how eager `none` is, written before the new model was scored: if known random lists are under 95% on tune, lower
+the `none` score just enough to reach 95%. Otherwise leave it.
+
+### Picking the `none` head, on the current Conformer (no new encoder training)
+
+Right, on tune: 20,000 known clips and all hidden and Speech Commands clips. "One close" is a new list for this check:
+the right word is left out, with 1 sound-alike and 9 random words, like the spec's "wife" with `wifi, billing, phone`.
+First each head as trained, then lowered to 95% on known random:
+
+| Head | Known random | Known alike | Known alike, left out | Known one close, left out | Hidden random | Hidden alike | Hidden alike, left out | Hidden one close, left out | SC left out |
+|---|---|---|---|---|---|---|---|---|---|
+| Current | 92.4 | 83.6 | 47.2 | 78.1 | 90.3 | 76.0 | 33.3 | 72.5 | 82.5 |
+| Sound only, refitted | 89.6 | 81.8 | 54.4 | 82.2 | 86.5 | 74.0 | 40.9 | 77.7 | 79.9 |
+| + top, margin | 94.0 | 82.3 | 53.5 | 73.3 | 92.1 | 74.3 | 41.4 | 68.2 | 84.4 |
+| + top, unlisted (15,000 trained words) | 91.1 | 83.5 | 70.0 | 90.0 | 87.9 | 75.4 | 29.1 | 72.1 | 92.3 |
+| + top, margin, unlisted (15,000 words) | 94.1 | 83.0 | 73.1 | 85.6 | 91.7 | 74.6 | 33.7 | 65.7 | 93.7 |
+| **+ top, margin, unlisted (whole dictionary)** | 94.0 | 82.4 | 64.8 | 81.2 | 92.1 | 74.3 | 50.2 | 74.3 | 92.2 |
+| *At 95%:* current | 95.1 | 85.2 | 35.0 | 70.3 | 94.0 | 77.7 | 22.8 | 63.9 | 76.1 |
+| *At 95%:* + top, margin | 95.1 | 83.8 | 46.5 | 69.1 | 93.9 | 76.0 | 34.0 | 63.9 | 82.0 |
+| *At 95%:* unlisted (15,000 words) + margin | 95.0 | 83.6 | 69.8 | 83.6 | 92.9 | 75.6 | 29.6 | 62.7 | 93.2 |
+| ***At 95%:* whole dictionary + margin** | 95.2 | 83.6 | 59.2 | 78.0 | 94.0 | 76.0 | 43.4 | 69.6 | 91.2 |
+
+Picked: the whole dictionary. With only the trained words it is better on known words, but it cannot spot a new word
+that is not listed. The margin alone makes the "one close" case worse than today, so it must not be used without the
+unlisted-word check.

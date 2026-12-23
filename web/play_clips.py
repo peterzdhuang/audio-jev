@@ -84,13 +84,14 @@ async def main():
     args = [a for a in args if a not in ("--port", port, "--url", url)]
     models = Path(args[0]) if args else check.ROOT / "audio-decider-data" / "step3c" / "models"
     m, prons = check.load_model(models), check.load_prons()
+    bank = check.DictionaryBank(m, prons) if isinstance(m.none, check.ListNone) else None
     worst, failures = 0.0, []
 
     print(f"models: {models}\n\n1. Same window: server bars vs check.py's Python confidences")
     print(f"{'clip':<15} {'top Python':<14} {'top server':<14} {'largest diff':>12}")
     clips = check.clip_lists()
     for word, audio, options in clips:
-        py = dict(zip(options + ["none"], check.python_confidences(m, prons, audio, options)))
+        py = dict(zip(options + ["none"], check.python_confidences(m, prons, audio, options, bank)))
         srv = await same_window(url, audio, options)
         diff = max(abs(srv[k] - py[k]) for k in py)
         worst = max(worst, diff)

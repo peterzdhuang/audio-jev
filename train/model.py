@@ -193,6 +193,45 @@ class WordEncoder(nn.Module):
         return F.normalize(self.out(h), dim=-1)
 
 
+class ListNone(nn.Module):
+    """The `none` score, seeing the option list too (accuracy round; trained by fit_none.py).
+    In: sound vectors [B, 128], option cosines [B, K], best cosine of an unlisted word [B] (Bank). Out: [B, 1].
+    Besides the sound it uses three numbers: the best option, its margin over the second best, and how much
+    better the best unlisted word fits. The order of the options never matters (rule 10)."""
+
+    def __init__(self):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(EMBED + 3, 64), nn.ReLU(), nn.Linear(64, 1))
+
+    def forward(self, sound_vecs, cosines, bank_best):
+        top2 = cosines.topk(2, dim=1).values
+        top, second = top2[:, :1], top2[:, 1:]
+        # The factors bring every input to about the same size.
+        return self.net(torch.cat([sound_vecs * math.sqrt(EMBED), 5 * top, 5 * (top - second),
+                                   5 * (bank_best[:, None] - top)], 1))
+
+
+class Bank:
+    """Word vectors of every pronunciation in the sounds dictionary, to ask: does a word that is NOT listed
+    fit the sound better than the listed ones? `words` are the words option indices point to."""
+
+    @torch.no_grad()
+    def __init__(self, model, words, all_prons):
+        self.prons = prons = sorted({p for ps in all_prons.values() for p in ps})
+        index = {p: i for i, p in enumerate(prons)}
+        dev = next(model.parameters()).device
+        ids = phones_to_ids(prons)
+        self.vectors = torch.cat([model.word(ids[i:i + 4096].to(dev)) for i in range(0, len(ids), 4096)])
+        own = [[index[p] for p in all_prons[w]] for w in words]
+        k = max(map(len, own), default=0)
+        self.own = torch.tensor([o + [len(prons)] * (k - len(o)) for o in own], dtype=torch.long, device=dev)   # pad = a dummy column
+
+    def best_unlisted(self, sound_vecs, options):
+        """[B, 128], option word indices [B, K] -> [B] best cosine over pronunciations no option has."""
+        c = F.pad(sound_vecs @ self.vectors.T, (0, 1), value=-1.0)
+        return c.scatter(1, self.own[options].flatten(1), -1.0).amax(1)
+
+
 class Matcher(nn.Module):
     """The whole model. scores = cosine(sound, word) x scale; softmax gives confidences."""
 
@@ -218,11 +257,22 @@ class Matcher(nn.Module):
         w = self.word(word_ids)
         return s @ w.T * self.scale()
 
-    def option_scores(self, sound_vecs, word_scores, options):
+    @classmethod
+    def from_weights(cls, weights):
+        """The right shape of model for saved weights: CNN or Conformer, old `none` part or ListNone."""
+        m = cls("conformer" if any(k.startswith("sound.blocks.") for k in weights) else "cnn")
+        if "none.net.0.weight" in weights:
+            m.none = ListNone()
+        m.load_state_dict(weights)
+        return m
+
+    def option_scores(self, sound_vecs, word_scores, options, bank_best=None):
         """The full output before softmax: option scores, then `none` last.
         sound_vecs [B, 128], word_scores [B, V] cosine per word (best pronunciation),
-        options [B, K] word indices -> [B, K + 1]."""
-        return torch.cat([word_scores.gather(1, options) * self.scale(), self.none(sound_vecs)], 1)
+        options [B, K] word indices, bank_best [B] from Bank.best_unlisted (only ListNone uses it) -> [B, K + 1]."""
+        cosines = word_scores.gather(1, options)
+        none = self.none(sound_vecs, cosines, bank_best) if isinstance(self.none, ListNone) else self.none(sound_vecs)
+        return torch.cat([cosines * self.scale(), none], 1)
 
 
 def phones_to_ids(sounds: list[list[str]]) -> torch.Tensor:

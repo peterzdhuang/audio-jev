@@ -54,17 +54,26 @@ Ort::SessionOptions session_options(int threads) {
   return o;
 }
 
-// Runs a one-input, one-output ONNX model; returns the output as floats.
-std::vector<float> run(Ort::Session& s, Ort::Value& input) {
+// Runs a one-output ONNX model (inputs in the model's own order); returns the output as floats.
+std::vector<float> run(Ort::Session& s, const Ort::Value* inputs, size_t n_inputs = 1) {
   Ort::AllocatorWithDefaultOptions alloc;
-  auto in_name = s.GetInputNameAllocated(0, alloc);
+  std::vector<Ort::AllocatedStringPtr> names;
+  std::vector<const char*> in_names;
+  for (size_t i = 0; i < n_inputs; ++i) {
+    names.push_back(s.GetInputNameAllocated(i, alloc));
+    in_names.push_back(names.back().get());
+  }
   auto out_name = s.GetOutputNameAllocated(0, alloc);
-  const char* in_names[] = {in_name.get()};
   const char* out_names[] = {out_name.get()};
-  auto out = s.Run(Ort::RunOptions{}, in_names, &input, 1, out_names, 1);
+  auto out = s.Run(Ort::RunOptions{}, in_names.data(), inputs, n_inputs, out_names, 1);
   auto n = out[0].GetTensorTypeAndShapeInfo().GetElementCount();
   const float* p = out[0].GetTensorData<float>();
   return std::vector<float>(p, p + n);
+}
+std::string joined(const std::vector<std::string>& sounds) {
+  std::string out;
+  for (const auto& p : sounds) out += (out.empty() ? "" : " ") + p;
+  return out;
 }
 }  // namespace
 
@@ -90,7 +99,36 @@ Model::Model(const std::string& models, const std::string& dict_path, int thread
       word_(env_, (models + "/word_encoder.onnx").c_str(), opts_),
       none_(env_, (models + "/none_score.onnx").c_str(), opts_),
       scale_(read_scale(models + "/scale.txt")),
-      dict_(load_dict(dict_path)) {}
+      dict_(load_dict(dict_path)) {
+  if (none_.GetInputCount() == 1) return;  // `none` looks at the sound alone: no bank needed
+  std::ifstream sounds(models + "/bank_sounds.txt"), vectors(models + "/bank.f32", std::ios::binary);
+  std::string line;
+  while (std::getline(sounds, line)) bank_row_.emplace(line, int(bank_row_.size()));
+  bank_.resize(bank_row_.size() * EMBED);
+  if (bank_.empty() || !vectors.read(reinterpret_cast<char*>(bank_.data()), bank_.size() * sizeof(float)) ||
+      vectors.peek() != EOF)
+    throw std::runtime_error("missing or broken word bank (bank_sounds.txt, bank.f32) in " + models);
+}
+
+// Cosine of the best bank pronunciation that no option has: does an unlisted word fit better?
+float Model::best_unlisted(const std::vector<float>& sound, const OptionVectors& words) const {
+  float best = -1.f;
+  auto skip = words.bank_rows.begin();
+  for (int row = 0; row < int(bank_.size() / EMBED); ++row) {
+    if (skip != words.bank_rows.end() && *skip == row) {
+      ++skip;
+      continue;
+    }
+    const float* v = &bank_[size_t(row) * EMBED];
+    float lane[8] = {};  // 8 running sums, so the compiler can use the CPU's wide registers
+    for (int k = 0; k < EMBED; k += 8)
+      for (int j = 0; j < 8; ++j) lane[j] += sound[k + j] * v[k + j];
+    float dot = 0;
+    for (float l : lane) dot += l;
+    best = std::max(best, dot);
+  }
+  return best;
+}
 
 OptionVectors Model::encode_options(const std::vector<std::string>& options) {
   OptionVectors out;
@@ -107,9 +145,12 @@ OptionVectors Model::encode_options(const std::vector<std::string>& options) {
         ids.push_back(k - std::begin(PHONES) + 1);
       }
       sounds.push_back(ids);
+      if (auto row = bank_row_.find(joined(pron)); row != bank_row_.end()) out.bank_rows.push_back(row->second);
       out.option.push_back(int(o));
     }
   }
+  std::sort(out.bank_rows.begin(), out.bank_rows.end());
+  out.bank_rows.erase(std::unique(out.bank_rows.begin(), out.bank_rows.end()), out.bank_rows.end());
   // All options in one batch, padded with 0 to the longest (as train/model.py phones_to_ids).
   size_t longest = 0;
   for (auto& s : sounds) longest = std::max(longest, s.size());
@@ -118,7 +159,7 @@ OptionVectors Model::encode_options(const std::vector<std::string>& options) {
   int64_t shape[] = {int64_t(sounds.size()), int64_t(longest)};
   auto mem = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
   auto t = Ort::Value::CreateTensor<int64_t>(mem, ids.data(), ids.size(), shape, 2);
-  out.vectors = run(word_, t);
+  out.vectors = run(word_, &t);
   return out;
 }
 
@@ -127,20 +168,26 @@ std::vector<double> Model::confidences(std::vector<float>& spec, const OptionVec
   int64_t shape[] = {1, 1, N_MELS, N_FRAMES};
   auto mem = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
   auto t = Ort::Value::CreateTensor<float>(mem, spec.data(), spec.size(), shape, 4);
-  std::vector<float> sound = run(sound_, t);
+  std::vector<float> sound = run(sound_, &t);
 
   // Match: cosine (both vectors have length 1), best pronunciation per option, x scale.
   std::vector<double> score(words.count + 1, -INFINITY);
+  std::vector<float> cosine(words.count, -1.f);
   for (size_t p = 0; p < words.option.size(); ++p) {
     double dot = 0;
     for (int k = 0; k < EMBED; ++k) dot += double(sound[k]) * words.vectors[p * EMBED + k];
     double& s = score[words.option[p]];
     s = std::max(s, dot * scale_);
+    cosine[words.option[p]] = std::max(cosine[words.option[p]], float(dot));
   }
-  // `none` last: its own small part, looking at the sound vector alone. [1, 128] -> [1, 1].
-  int64_t vshape[] = {1, EMBED};
-  auto v = Ort::Value::CreateTensor<float>(mem, sound.data(), sound.size(), vshape, 2);
-  score.back() = run(none_, v)[0];
+  // `none` last: its own small part. It sees the sound vector [1, 128] and, in newer models, also the
+  // options' cosines [1, options] and the best unlisted word's cosine [1]. -> [1, 1].
+  int64_t vshape[] = {1, EMBED}, cshape[] = {1, int64_t(words.count)}, bshape[] = {1};
+  float unlisted = bank_.empty() ? 0.f : best_unlisted(sound, words);
+  Ort::Value in[] = {Ort::Value::CreateTensor<float>(mem, sound.data(), sound.size(), vshape, 2),
+                     Ort::Value::CreateTensor<float>(mem, cosine.data(), cosine.size(), cshape, 2),
+                     Ort::Value::CreateTensor<float>(mem, &unlisted, 1, bshape, 1)};
+  score.back() = run(none_, in, none_.GetInputCount())[0];
 
   double top = *std::max_element(score.begin(), score.end()), sum = 0;
   for (auto& s : score) sum += (s = std::exp(s - top));

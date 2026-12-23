@@ -28,7 +28,7 @@ import torch
 CPP = Path(__file__).resolve().parents[1]
 ROOT = CPP.parents[1]                                   # holds audio-decider and audio-decider-data
 sys.path.insert(0, str(CPP.parent / "train"))
-from model import WINDOW_SAMPLES, Matcher, phones_to_ids  # noqa: E402
+from model import WINDOW_SAMPLES, Bank, ListNone, Matcher, phones_to_ids  # noqa: E402
 from words import WordTable, load_prons  # noqa: E402
 
 BIN = CPP / "build" / "audio_decider"
@@ -95,10 +95,7 @@ def cpp(spec, wav, options, dump=None):
 
 
 def load_model(models):
-    weights = torch.load(Path(models) / "weights.pt")
-    m = Matcher("conformer" if any(k.startswith("sound.blocks.") for k in weights) else "cnn").eval()
-    m.load_state_dict(weights)
-    return m
+    return Matcher.from_weights(torch.load(Path(models) / "weights.pt")).eval()
 
 
 def clip_lists():
@@ -115,14 +112,24 @@ def clip_lists():
 
 
 @torch.no_grad()
-def python_confidences(m, prons, audio_int16, options):
+def python_confidences(m, prons, audio_int16, options, bank=None):
     """The product's confidences, the way training scores (train/model.py option_scores):
     best pronunciation per option, then `none` last. -> [options..., none]"""
     x = window(audio_int16)[None]
     table = WordTable(options, prons)
     s = m.sound(m.spec(x))
     word_scores = table.word_scores(s @ m.word(phones_to_ids(table.prons)).T)
-    return m.option_scores(s, word_scores, torch.arange(len(options))[None]).softmax(-1)[0].tolist()
+    best = bank.best_unlisted(s, torch.tensor([[bank.index[o] for o in options]])) if bank else None
+    return m.option_scores(s, word_scores, torch.arange(len(options))[None], best).softmax(-1)[0].tolist()
+
+
+class DictionaryBank(Bank):
+    """The word bank, for options given as words: built once, since it encodes the whole dictionary."""
+
+    def __init__(self, m, prons):
+        words = list(prons)
+        super().__init__(m, words, prons)
+        self.index = {w: i for i, w in enumerate(words)}
 
 
 def main():
@@ -131,6 +138,7 @@ def main():
     WORK.mkdir(parents=True, exist_ok=True)
     m = load_model(MODELS)
     prons = load_prons()
+    bank = DictionaryBank(m, prons) if isinstance(m.none, ListNone) else None
     failures = []
 
     clips = []
@@ -140,7 +148,7 @@ def main():
         audio = read_wav(wav)
         with torch.no_grad():
             m.spec(window(audio)[None])[0, 0].numpy().astype("<f4").tofile(spec)
-        clips.append((wav, spec, options, python_confidences(m, prons, audio, options)))
+        clips.append((wav, spec, options, python_confidences(m, prons, audio, options, bank)))
 
     for part, use_python_spec in [("A, Python spectrogram", True), ("B, C++ TemporaryLogMel", False)]:
         print(f"Rule 16 part {part}: C++ vs Python, same model")

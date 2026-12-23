@@ -30,7 +30,7 @@ import torch
 
 import sets2
 from evaluate import bootstrap
-from model import Matcher, phones_to_ids
+from model import Bank, ListNone, Matcher, phones_to_ids
 from train import DEVICE, center, MAX_SHIFT
 from words import WordTable, load_prons, sound_alikes
 
@@ -82,12 +82,14 @@ def option_logits(model, windows_fn, n, options, uni: Universe, batch=512):
     softmax of these = the 11 confidences. windows_fn(i, j) gives the 1.5 s windows for clips i..j."""
     model.eval()
     w = model.word(phones_to_ids(uni.table.prons).to(DEVICE))          # [P, 128]
+    bank = Bank(model, uni.words, load_prons()) if isinstance(model.none, ListNone) else None
     out = []
     for i in range(0, n, batch):
         s = model.sound(model.spec(windows_fn(i, min(i + batch, n))))   # [b, 128]
         word_scores = uni.table.word_scores(s @ w.T)                    # [b, V]
         opts = torch.from_numpy(options[i:i + batch]).to(DEVICE)
-        out.append(model.option_scores(s, word_scores, opts).cpu())
+        best = bank.best_unlisted(s, opts) if bank else None
+        out.append(model.option_scores(s, word_scores, opts, best).cpu())
     return torch.cat(out).numpy()
 
 
@@ -196,10 +198,7 @@ def load_raw(path):
 
 
 def load_model(ckpt) -> Matcher:
-    saved = torch.load(ckpt, map_location=DEVICE)
-    model = Matcher(saved.get("arch", "cnn")).to(DEVICE)
-    model.load_state_dict(saved["model"])
-    return model
+    return Matcher.from_weights(torch.load(ckpt, map_location=DEVICE)["model"]).to(DEVICE)
 
 
 def main():

@@ -12,6 +12,10 @@ Writes (same names and shapes as cpp/tools/export_random.py, plus none_score.onn
   word_encoder.onnx    sound ids   [W, L] int64     -> word vectors  [W, 128]
   none_score.onnx      sound vectors [N, 128]       -> none score    [N, 1]
   scale.txt            one number
+  With the list-aware `none` (model.ListNone), none_score.onnx also takes the options' cosines [N, K] and the best
+  unlisted word's cosine [N], and the word bank it needs is written too:
+  bank_sounds.txt      every pronunciation in the sounds dictionary, one per line
+  bank.f32             its word vector, 128 little-endian floats, same order
   weights.pt           the folded PyTorch weights, for cpp/tools/check.py.
 """
 
@@ -22,7 +26,8 @@ from pathlib import Path
 
 import torch
 
-from model import N_MELS, WINDOW_SAMPLES, Matcher
+from model import N_MELS, WINDOW_SAMPLES, Bank, ListNone, Matcher
+from words import load_prons
 
 ROOT = Path(__file__).resolve().parents[2]
 STEP2 = ROOT / "audio-decider-data" / "step2"
@@ -30,16 +35,15 @@ STEP3 = ROOT / "audio-decider-data" / "step3"
 
 
 def folded_model(ckpt=STEP2 / "checkpoints" / "last.pt", temperature=STEP3 / "temperature.json") -> Matcher:
-    saved = torch.load(ckpt, map_location="cpu")
-    m = Matcher(saved.get("arch", "cnn")).eval()
-    m.load_state_dict(saved["model"])
+    m = Matcher.from_weights(torch.load(ckpt, map_location="cpu")["model"]).eval()
     t = json.loads(Path(temperature).read_text())["temperature"]
     with torch.no_grad():
         new_scale = m.scale().item() / t
         assert new_scale < 100, "scale is capped at 100; folding would change results"
         m.log_scale.fill_(math.log(new_scale))
-        m.none[-1].weight /= t
-        m.none[-1].bias /= t
+        last = (m.none.net if isinstance(m.none, ListNone) else m.none)[-1]
+        last.weight /= t
+        last.bias /= t
     return m
 
 
@@ -58,9 +62,17 @@ def main():
     torch.onnx.export(m.word, (ids,), out / "word_encoder.onnx",
                       input_names=["sound_ids"], output_names=["word_vector"],
                       dynamic_axes={"sound_ids": {0: "w", 1: "l"}, "word_vector": {0: "w"}}, dynamo=False)
-    torch.onnx.export(m.none, (torch.zeros(2, 128),), out / "none_score.onnx",
-                      input_names=["sound_vector"], output_names=["none_score"],
-                      dynamic_axes={"sound_vector": {0: "n"}, "none_score": {0: "n"}}, dynamo=False)
+    none_in, names = (torch.zeros(2, 128),), ["sound_vector"]
+    if isinstance(m.none, ListNone):
+        none_in, names = (*none_in, torch.zeros(2, 3), torch.zeros(2)), [*names, "option_cosines", "best_unlisted"]
+        bank = Bank(m, [], load_prons())
+        (out / "bank_sounds.txt").write_text("".join(" ".join(p) + "\n" for p in bank.prons))
+        bank.vectors.numpy().astype("<f4").tofile(out / "bank.f32")
+    axes = {n: {0: "n"} for n in [*names, "none_score"]}
+    if len(names) > 1:
+        axes["option_cosines"][1] = "k"
+    torch.onnx.export(m.none, none_in, out / "none_score.onnx", input_names=names, output_names=["none_score"],
+                      dynamic_axes=axes, dynamo=False)
     (out / "scale.txt").write_text(f"{m.scale().item()!r}\n")
     print(f"wrote {out}: scale {m.scale().item():.4f}")
 

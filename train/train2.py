@@ -65,10 +65,47 @@ MORE_NONE = dict(EPOCHS=1, LR=5e-4, P_DROP=0.45, P_DROP_ALIKE=0.8, SEED=1)
 ARCH = "cnn"
 CONFORMER = dict(ARCH="conformer", LR=1e-3, CKPT=ROOT / "audio-decider-data" / "step3c" / "checkpoints")
 
+# Accuracy round (owner: "Go", one combined run): continue from the Conformer for 6 more passes (9 in all) with a
+# fresh LR schedule, more sound-alike lists (60% all sound-alikes, 20% some, 20% random), every clip's 10
+# sound-alikes in the word loss, small speed changes and a light SpecAugment.
+# Run:  uv run python train2.py --round <step 3c checkpoint>      (then fit_none.py)
+SPEED = 0.0                  # clips are played up to this share faster or slower
+SPEC_MASK = None             # (bands, moments): longest masked strip, on half the clips
+P_MIX = 0.0                  # share of lists with 1 to 9 sound-alikes, the rest random
+ALIKES_IN_WORD_LOSS = False
+ROUND = dict(ARCH="conformer", EPOCHS=6, LR=7e-4, SEED=2, P_ALIKE=0.6, P_MIX=0.2, SPEED=0.1, SPEC_MASK=(10, 5),
+             ALIKES_IN_WORD_LOSS=True, N_NEGATIVES=1000,
+             CKPT=ROOT / "audio-decider-data" / "accuracy" / "checkpoints")
+
+
+def change_speed(x, amount):
+    """[B, 16000] -> the same length, each clip played up to `amount` faster or slower around its middle.
+    A slower clip loses its outer edges (at most 5% each side at 0.1); a faster one gets silence there."""
+    b, n = x.shape
+    rate = 1 + torch.empty(b, 1, device=x.device).uniform_(-amount, amount)
+    at = (torch.arange(n, device=x.device) - n / 2) * rate + n / 2
+    inside = (at >= 0) & (at < n - 1)
+    lo = at.clamp(0, n - 2).floor()
+    frac, lo = at - lo, lo.long()
+    return (x.gather(1, lo) * (1 - frac) + x.gather(1, lo + 1) * frac) * inside
+
+
+def mask_spec(spec, bands, moments):
+    """Light SpecAugment: on half the clips, one strip of bands and one of moments become 0 (the clip's mean)."""
+    b, _, f, t = spec.shape
+    for size, longest, shape in [(f, bands, (b, 1, f, 1)), (t, moments, (b, 1, 1, t))]:
+        width = torch.randint(0, longest + 1, (b, 1), device=spec.device) * (torch.rand(b, 1, device=spec.device) < 0.5)
+        start = (torch.rand(b, 1, device=spec.device) * (size - width)).long()
+        at = torch.arange(size, device=spec.device)
+        spec = spec.masked_fill(((at >= start) & (at < start + width)).view(shape), 0.0)
+    return spec
+
 
 def place(x, noise_bank):
     """[B, 16000] float clips -> [B, 24000]: random place, loudness and noise."""
     b, dev = x.shape[0], x.device
+    if SPEED:
+        x = change_speed(x, SPEED)
     x = x * torch.empty(b, 1, device=dev).uniform_(0.3, 1.5)
     pos = torch.randint(0, MAX_SHIFT + 1, (b, 1), device=dev) + torch.arange(CLIP, device=dev)
     window = torch.zeros(b, CLIP + MAX_SHIFT, device=dev).scatter_(1, pos, x)
@@ -105,7 +142,10 @@ def make_batch_lists(labels, uni: Universe, rng):
             continue                                            # 10 random words, `none`
         drop = rng.random() < P_DROP
         p_alike = P_DROP_ALIKE if drop and P_DROP_ALIKE is not None else P_ALIKE
-        others = uni.alikes[r] if rng.random() < p_alike else options[c]
+        kind = rng.random()
+        others = uni.alikes[r] if kind < p_alike else options[c]
+        if p_alike <= kind < p_alike + P_MIX:
+            others = np.r_[rng.permutation(uni.alikes[r])[:rng.integers(1, N_OPTIONS)], options[c]]
         # shortcut: a random distractor that is a homophone of the right word is
         # replaced by its neighbour index; rare, and good enough for practice lists.
         others = [w if w not in uni.homo[r] else (w + 1) % V for w in others]
@@ -118,9 +158,9 @@ def make_batch_lists(labels, uni: Universe, rng):
 
 
 def main():
-    start_from = sys.argv[2] if sys.argv[1:2] == ["--from"] else None
+    start_from = sys.argv[2] if sys.argv[1:2] in (["--from"], ["--round"]) else None
     if start_from:
-        globals().update(MORE_NONE)
+        globals().update(ROUND if sys.argv[1] == "--round" else MORE_NONE)
     if sys.argv[1:2] == ["--conformer"]:
         globals().update(CONFORMER)
     torch.manual_seed(SEED)
@@ -140,7 +180,7 @@ def main():
     model = Matcher(ARCH).to(DEVICE)
     if start_from:
         model.load_state_dict(torch.load(start_from, map_location=DEVICE)["model"])
-        print(f"continuing from {start_from} with {MORE_NONE}")
+        print(f"continuing from {start_from} with {ROUND if sys.argv[1] == '--round' else MORE_NONE}")
     print(f"arch {ARCH}  LR {LR}  checkpoints {CKPT}")
     print(f"device {DEVICE}  MSWC clips {len(mswc_rows)}  Speech Commands clips {len(sc_rows)}  "
           f"words {len(uni.words)}  pronunciations {len(uni.table.prons)}")
@@ -176,11 +216,16 @@ def main():
             speech = labels[:N_SPEECH]
             used[uni.table.homophones[speech].numpy().ravel()] = True
             used[options.ravel()] = True
+            if ALIKES_IN_WORD_LOSS:
+                used[uni.alikes[speech].ravel()] = True
             used[rng.choice(len(uni.words), N_NEGATIVES, replace=False)] = True
             used_t = torch.from_numpy(used).to(DEVICE)
             pron_used = torch.from_numpy(used[uni.table.pron_word.numpy()]).to(DEVICE)
 
-            s = model.sound(model.spec(wav))                       # [B, 128]
+            spec = model.spec(wav)
+            if SPEC_MASK:
+                spec = mask_spec(spec, *SPEC_MASK)
+            s = model.sound(spec)                                  # [B, 128]
             w = torch.zeros(len(pron_ids), s.shape[1], device=DEVICE)
             w[pron_used] = model.word(pron_ids[pron_used])         # unused words stay 0
             word_scores = table.word_scores(s @ w.T)               # [B, V] cosine
