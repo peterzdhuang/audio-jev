@@ -14,8 +14,12 @@ cp "$repo/deploy/Dockerfile" "$repo/deploy/.dockerignore" "$out/"
 cp "$repo"/server/Makefile "$repo"/server/*.cpp "$repo"/server/*.h "$out/audio-decider/server/"
 cp "$repo"/cpp/src/model.* "$repo"/cpp/src/spectrogram.* "$out/audio-decider/cpp/src/"
 cp "$repo"/web/index.html "$repo"/web/worklet.js "$out/audio-decider/web/"
-# The server reads only these four model files (cpp/src/model.cpp); weights.pt is for Python.
+# The server reads only these model files (cpp/src/model.cpp); weights.pt is for Python.
 cp "$models"/sound_encoder.onnx "$models"/word_encoder.onnx "$models"/none_score.onnx "$models"/scale.txt \
   "$out/audio-decider-data/step3c/models/"
+# The word bank: only models whose `none` sees the options have one. Without it such a server refuses to start.
+for f in bank.f32 bank_sounds.txt; do
+  if [ -f "$models/$f" ]; then cp "$models/$f" "$out/audio-decider-data/step3c/models/"; fi
+done
 cp "$data"/raw/cmudict/cmudict.dict "$data"/raw/cmudict/LICENSE "$out/audio-decider-data/raw/cmudict/"
 du -sh "$out"

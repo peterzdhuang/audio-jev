@@ -47,11 +47,25 @@ def folded_model(ckpt=STEP2 / "checkpoints" / "last.pt", temperature=STEP3 / "te
     return m
 
 
+@torch.no_grad()
+def turn(m, vectors):
+    """Turn the 128-number space so the word bank's biggest directions come first. A turn changes no cosine and no
+    score; it only lets C++ rule out most bank words from their first numbers (cpp/src/model.cpp best_unlisted)."""
+    q = torch.linalg.eigh((vectors.T @ vectors).double()).eigenvectors.flip(1).float()      # biggest first
+    for layer in (m.sound.out, m.word.out):
+        layer.weight.copy_(q.T @ layer.weight)
+        layer.bias.copy_(q.T @ layer.bias)
+    first = m.none.net[0].weight
+    first[:, :len(q)] = first[:, :len(q)] @ q
+
+
 def main():
     """uv run python export.py [out_dir] [checkpoint temperature.json]"""
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else STEP3 / "models"
     out.mkdir(parents=True, exist_ok=True)
     m = folded_model(*sys.argv[2:4])
+    if isinstance(m.none, ListNone):
+        turn(m, Bank(m, [], load_prons()).vectors)
     torch.save(m.state_dict(), out / "weights.pt")
     spec = m.spec(torch.zeros(1, WINDOW_SAMPLES))
     assert spec.shape[2] == N_MELS

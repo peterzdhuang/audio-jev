@@ -36,6 +36,7 @@ struct TemporaryLogMel : Spectrogram {
   std::vector<float> make(const std::vector<float>& window) override;
 
  private:
-  std::vector<float> hann_, cos_, sin_;  // [400], [400 x 201], [400 x 201]
+  std::vector<float> hann_, cos_, sin_;  // [400], [101 x 201], [101 x 201]
   std::vector<double> mel_;              // [80 x 201]
+  std::vector<int> mel_from_, mel_to_;   // [80] the bins under each triangle
 };

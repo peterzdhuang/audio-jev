@@ -52,6 +52,8 @@ class Model {
   Ort::Session sound_, word_, none_;
   double scale_;
   std::unordered_map<std::string, std::vector<std::vector<std::string>>> dict_;  // word -> pronunciations
-  std::vector<float> bank_;                         // [bank size x 128]; empty = `none` sees the sound alone
-  std::unordered_map<std::string, int> bank_row_;   // pronunciation ("W AY F") -> its row in bank_
+  // The word bank, each vector cut in two so most words are ruled out from the first part alone.
+  std::vector<float> bank_head_, bank_tail_;        // [size x 48], [size x 80]; empty = `none` sees the sound alone
+  std::vector<float> bank_tail_length_;             // [size] length of each second part
+  std::unordered_map<std::string, int> bank_row_;   // pronunciation ("W AY F") -> its row in the bank
 };

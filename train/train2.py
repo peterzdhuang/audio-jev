@@ -77,6 +77,12 @@ ROUND = dict(ARCH="conformer", EPOCHS=6, LR=7e-4, SEED=2, P_ALIKE=0.6, P_MIX=0.2
              ALIKES_IN_WORD_LOSS=True, N_NEGATIVES=1000,
              CKPT=ROOT / "audio-decider-data" / "accuracy" / "checkpoints")
 
+# Whisper round (owner, 2026-12-23): the Whisper-tiny encoder as the sound encoder, with the same lists, noise and
+# number of passes as ROUND. Lower LR, because the encoder starts pretrained. Start file: whisper.py.
+# Run:  uv run python train2.py --whisper <start.pt>      (run it again after a stop: it goes on from the last full pass)
+WHISPER = dict(ROUND, ARCH="whisper", LR=3e-4, SEED=3, CKPT=ROOT / "audio-decider-data" / "whisper" / "checkpoints")
+CONFIGS = {"--from": MORE_NONE, "--round": ROUND, "--whisper": WHISPER}
+
 
 def change_speed(x, amount):
     """[B, 16000] -> the same length, each clip played up to `amount` faster or slower around its middle.
@@ -158,9 +164,9 @@ def make_batch_lists(labels, uni: Universe, rng):
 
 
 def main():
-    start_from = sys.argv[2] if sys.argv[1:2] in (["--from"], ["--round"]) else None
+    start_from = sys.argv[2] if sys.argv[1:2] and sys.argv[1] in CONFIGS else None
     if start_from:
-        globals().update(ROUND if sys.argv[1] == "--round" else MORE_NONE)
+        globals().update(CONFIGS[sys.argv[1]])
     if sys.argv[1:2] == ["--conformer"]:
         globals().update(CONFORMER)
     torch.manual_seed(SEED)
@@ -180,7 +186,7 @@ def main():
     model = Matcher(ARCH).to(DEVICE)
     if start_from:
         model.load_state_dict(torch.load(start_from, map_location=DEVICE)["model"])
-        print(f"continuing from {start_from} with {ROUND if sys.argv[1] == '--round' else MORE_NONE}")
+        print(f"continuing from {start_from} with {CONFIGS[sys.argv[1]]}")
     print(f"arch {ARCH}  LR {LR}  checkpoints {CKPT}")
     print(f"device {DEVICE}  MSWC clips {len(mswc_rows)}  Speech Commands clips {len(sc_rows)}  "
           f"words {len(uni.words)}  pronunciations {len(uni.table.prons)}")
@@ -195,8 +201,19 @@ def main():
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, s / (0.03 * total)) * 0.5 * (1 + math.cos(math.pi * s / total)))
 
+    first = 0
+    if ARCH == "whisper" and (CKPT / "last.pt").exists():
+        saved = torch.load(CKPT / "last.pt", map_location=DEVICE)
+        model.load_state_dict(saved["model"])
+        opt.load_state_dict(saved["opt"])
+        sched.load_state_dict(saved["sched"])
+        first = saved["epoch"] + 1
+        torch.manual_seed(SEED + 100 * first)
+        rng = np.random.default_rng(SEED + 100 * first)
+        print(f"going on from {CKPT / 'last.pt'}, pass {first}")
+
     start = time.time()
-    for epoch in range(EPOCHS):
+    for epoch in range(first, EPOCHS):
         model.train()
         order = rng.permutation(len(mswc_rows))
         sums = np.zeros(3)
@@ -247,7 +264,9 @@ def main():
                 print(f"  epoch {epoch} step {step}/{steps_per_epoch} word loss {loss_a.item():.3f} "
                       f"list loss {loss_b.item():.3f}  {(time.time() - start) / 60:.1f} min", flush=True)
         mins = (time.time() - start) / 60
-        torch.save({"model": model.state_dict(), "epoch": epoch, "minutes": mins, "arch": ARCH}, CKPT / "last.pt")
+        torch.save({"model": model.state_dict(), "epoch": epoch, "minutes": mins, "arch": ARCH,
+                    "opt": opt.state_dict(), "sched": sched.state_dict()}, CKPT / "tmp.pt")
+        (CKPT / "tmp.pt").replace(CKPT / "last.pt")         # a stop while saving cannot break the last good file
         res, _ = run_all(model, max_clips=2000)
         print(f"epoch {epoch}: word loss {sums[0] / sums[2]:.3f} list loss {sums[1] / sums[2]:.3f} "
               f"scale {model.scale().item():.1f} {mins:.1f} min | quick tune: "

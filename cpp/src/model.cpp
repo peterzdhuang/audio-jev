@@ -10,7 +10,16 @@
 #include "spectrogram.h"
 
 namespace {
-constexpr int EMBED = 128;
+constexpr int EMBED = 128, HEAD = 48;   // word bank vectors are cut after HEAD numbers
+
+// Dot product; n is a multiple of 8. 8 running sums, so the compiler can use the CPU's wide registers.
+inline float dot(const float* a, const float* b, int n) {
+  float lane[8] = {}, sum = 0;
+  for (int k = 0; k < n; k += 8)
+    for (int j = 0; j < 8; ++j) lane[j] += a[k + j] * b[k + j];
+  for (float l : lane) sum += l;
+  return sum;
+}
 
 // The 39 CMU speech sounds, in the order of train/model.py PHONES. Id = index + 1, 0 = padding.
 const char* PHONES[] = {"AA", "AE", "AH", "AO", "AW", "AY", "B",  "CH", "D",  "DH",
@@ -104,28 +113,32 @@ Model::Model(const std::string& models, const std::string& dict_path, int thread
   std::ifstream sounds(models + "/bank_sounds.txt"), vectors(models + "/bank.f32", std::ios::binary);
   std::string line;
   while (std::getline(sounds, line)) bank_row_.emplace(line, int(bank_row_.size()));
-  bank_.resize(bank_row_.size() * EMBED);
-  if (bank_.empty() || !vectors.read(reinterpret_cast<char*>(bank_.data()), bank_.size() * sizeof(float)) ||
-      vectors.peek() != EOF)
+  std::vector<float> v(EMBED);
+  for (size_t row = 0; row < bank_row_.size() && vectors.read(reinterpret_cast<char*>(v.data()), EMBED * sizeof(float)); ++row) {
+    bank_head_.insert(bank_head_.end(), v.begin(), v.begin() + HEAD);
+    bank_tail_.insert(bank_tail_.end(), v.begin() + HEAD, v.end());
+    bank_tail_length_.push_back(std::sqrt(dot(&v[HEAD], &v[HEAD], EMBED - HEAD)));
+  }
+  if (bank_row_.empty() || bank_tail_length_.size() != bank_row_.size() || vectors.peek() != EOF)
     throw std::runtime_error("missing or broken word bank (bank_sounds.txt, bank.f32) in " + models);
 }
 
 // Cosine of the best bank pronunciation that no option has: does an unlisted word fit better?
+// Exact, but quick: the second parts can add at most (length x length) to the first parts' dot product, so a
+// word whose first part plus that is still below the best so far is skipped. train/export.py turns the vectors
+// so that nearly all their length is in the first part.
 float Model::best_unlisted(const std::vector<float>& sound, const OptionVectors& words) const {
+  const float tail_length = std::sqrt(dot(&sound[HEAD], &sound[HEAD], EMBED - HEAD));
   float best = -1.f;
   auto skip = words.bank_rows.begin();
-  for (int row = 0; row < int(bank_.size() / EMBED); ++row) {
+  for (int row = 0; row < int(bank_tail_length_.size()); ++row) {
     if (skip != words.bank_rows.end() && *skip == row) {
       ++skip;
       continue;
     }
-    const float* v = &bank_[size_t(row) * EMBED];
-    float lane[8] = {};  // 8 running sums, so the compiler can use the CPU's wide registers
-    for (int k = 0; k < EMBED; k += 8)
-      for (int j = 0; j < 8; ++j) lane[j] += sound[k + j] * v[k + j];
-    float dot = 0;
-    for (float l : lane) dot += l;
-    best = std::max(best, dot);
+    const float head = dot(sound.data(), &bank_head_[size_t(row) * HEAD], HEAD);
+    if (head + tail_length * bank_tail_length_[row] <= best) continue;
+    best = std::max(best, head + dot(&sound[HEAD], &bank_tail_[size_t(row) * (EMBED - HEAD)], EMBED - HEAD));
   }
   return best;
 }
@@ -174,16 +187,16 @@ std::vector<double> Model::confidences(std::vector<float>& spec, const OptionVec
   std::vector<double> score(words.count + 1, -INFINITY);
   std::vector<float> cosine(words.count, -1.f);
   for (size_t p = 0; p < words.option.size(); ++p) {
-    double dot = 0;
-    for (int k = 0; k < EMBED; ++k) dot += double(sound[k]) * words.vectors[p * EMBED + k];
+    double cosine_sum = 0;
+    for (int k = 0; k < EMBED; ++k) cosine_sum += double(sound[k]) * words.vectors[p * EMBED + k];
     double& s = score[words.option[p]];
-    s = std::max(s, dot * scale_);
-    cosine[words.option[p]] = std::max(cosine[words.option[p]], float(dot));
+    s = std::max(s, cosine_sum * scale_);
+    cosine[words.option[p]] = std::max(cosine[words.option[p]], float(cosine_sum));
   }
   // `none` last: its own small part. It sees the sound vector [1, 128] and, in newer models, also the
   // options' cosines [1, options] and the best unlisted word's cosine [1]. -> [1, 1].
   int64_t vshape[] = {1, EMBED}, cshape[] = {1, int64_t(words.count)}, bshape[] = {1};
-  float unlisted = bank_.empty() ? 0.f : best_unlisted(sound, words);
+  float unlisted = bank_tail_length_.empty() ? 0.f : best_unlisted(sound, words);
   Ort::Value in[] = {Ort::Value::CreateTensor<float>(mem, sound.data(), sound.size(), vshape, 2),
                      Ort::Value::CreateTensor<float>(mem, cosine.data(), cosine.size(), cshape, 2),
                      Ort::Value::CreateTensor<float>(mem, &unlisted, 1, bshape, 1)};

@@ -147,6 +147,56 @@ class ConformerSoundEncoder(nn.Module):
         return F.normalize(self.out(x), dim=-1)
 
 
+class WhisperLayer(nn.Module):
+    """One Whisper encoder layer: self-attention, then feed-forward, each added back to its input.
+    Names follow the published weights, so they load without renaming."""
+
+    def __init__(self, d, heads):
+        super().__init__()
+        self.heads = heads
+        self.self_attn = nn.ModuleDict({k: nn.Linear(d, d, bias=k != "k_proj")
+                                        for k in ["k_proj", "v_proj", "q_proj", "out_proj"]})
+        self.self_attn_layer_norm, self.final_layer_norm = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.fc1, self.fc2 = nn.Linear(d, 4 * d), nn.Linear(4 * d, d)
+
+    def forward(self, x):                               # [B, T, d]
+        h, (b, t, d) = self.self_attn_layer_norm(x), x.shape
+        q, k, v = (self.self_attn[n](h).view(b, t, self.heads, d // self.heads).transpose(1, 2)
+                   for n in ["q_proj", "k_proj", "v_proj"])
+        h = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(b, t, d)
+        x = x + self.self_attn["out_proj"](h)
+        return x + self.fc2(F.gelu(self.fc1(self.final_layer_norm(x))))
+
+
+class WhisperSoundEncoder(nn.Module):
+    """Spectrogram -> 128 numbers of length 1, like SoundEncoder: the encoder of openai/whisper-tiny.en
+    (Apache 2.0), fine-tuned by train2.py --whisper. It hears 1.5 s (76 moments), not Whisper's 30 s.
+
+    Whisper was trained on a slightly different spectrogram. `adapt` maps ours to its own, moment by moment
+    (first fitted by whisper.py, then fine-tuned), so the C++ spectrogram does not change."""
+
+    D, HEADS, LAYERS, MOMENTS = 384, 6, 4, 76
+
+    def __init__(self):
+        super().__init__()
+        d = self.D
+        self.adapt = nn.Linear(N_MELS, N_MELS)
+        self.conv1 = nn.Conv1d(N_MELS, d, 3, padding=1)
+        self.conv2 = nn.Conv1d(d, d, 3, stride=2, padding=1)
+        self.embed_positions = nn.Parameter(torch.zeros(self.MOMENTS, d))
+        self.layers = nn.ModuleList([WhisperLayer(d, self.HEADS) for _ in range(self.LAYERS)])
+        self.layer_norm = nn.LayerNorm(d)
+        self.out = nn.Linear(d, EMBED)
+
+    def forward(self, spec):
+        x = self.adapt(spec.squeeze(1).transpose(1, 2)).transpose(1, 2)     # [B, 80, 151]
+        x = F.gelu(self.conv2(F.gelu(self.conv1(x)))).transpose(1, 2)       # [B, 76, D]
+        x = x + self.embed_positions
+        for layer in self.layers:
+            x = layer(x)
+        return F.normalize(self.out(self.layer_norm(x).mean(dim=1)), dim=-1)
+
+
 class WordEncoder(nn.Module):
     """Speech sounds (as numbers) -> 128 numbers of length 1.
 
@@ -238,7 +288,7 @@ class Matcher(nn.Module):
     def __init__(self, arch: str = "cnn"):
         super().__init__()
         self.spec = Spectrogram()
-        self.sound = {"cnn": SoundEncoder, "conformer": ConformerSoundEncoder}[arch]()
+        self.sound = {"cnn": SoundEncoder, "conformer": ConformerSoundEncoder, "whisper": WhisperSoundEncoder}[arch]()
         self.word = WordEncoder()
         # Cosines are in -1..1; softmax needs a wider range, so we learn a multiplier.
         # We store its log so it stays positive. Starts at 10.
@@ -259,8 +309,9 @@ class Matcher(nn.Module):
 
     @classmethod
     def from_weights(cls, weights):
-        """The right shape of model for saved weights: CNN or Conformer, old `none` part or ListNone."""
-        m = cls("conformer" if any(k.startswith("sound.blocks.") for k in weights) else "cnn")
+        """The right shape of model for saved weights: which sound encoder, old `none` part or ListNone."""
+        m = cls("whisper" if "sound.adapt.weight" in weights else
+                "conformer" if any(k.startswith("sound.blocks.") for k in weights) else "cnn")
         if "none.net.0.weight" in weights:
             m.none = ListNone()
         m.load_state_dict(weights)

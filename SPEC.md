@@ -112,7 +112,7 @@ LIVE (C++, every time)
 | Spectrogram | 1.5 s of 16 kHz sound (24,000 numbers) | 80 pitch bands × about 150 moments | Plain math, no training |
 | Sound encoder | Spectrogram | 128 numbers | Small CNN, about 1 million numbers, trained from zero. Try a Conformer (CNN plus attention) only if accuracy falls short |
 | Match | Sound vector and option vectors | One score per option | How close each pair is |
-| `none` score | Sound vector | One score | Its own small trained part, looking at the sound alone. Not a fake option |
+| `none` score | Sound vector | One score | Its own small trained part, looking at the sound alone. Not a fake option. **Owner decision, 2026-12-23:** it may also see the options (how well they fit, and whether a word that is not listed fits better) |
 | Confidences | All scores | Shares of 100% | Softened by one number, so they are true |
 
 The 128 and 80 sizes are starting picks. Training may change them.
