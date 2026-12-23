@@ -80,3 +80,23 @@ def test_fresh_set_is_unused():
         else:
             assert {g[s] for s in spk} == {3}
             assert not words & (used_words | set(lists["vocab"]) | data.hidden_words())
+
+
+def test_final_set_is_unused():
+    """Final test set (accuracy round). Spec: never train or tune on a test set; no person in two groups.
+    Reads only the clip lists, never scores. Every clip is new; speakers are test-group only; final_b words
+    were never trained or tuned."""
+    import final
+    import sets2
+    g = groups()
+    used, lists = final.used_clips(), sets2.word_lists()
+    for name in final.SETS:
+        with open(final.OUT / f"{name}.tsv") as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
+        words = {r["word"] for r in rows}
+        assert not {r["clip"] for r in rows} & used
+        assert {g[r["speaker"]] for r in rows} == {3}
+        if name == "final_a":
+            assert words <= set(lists["vocab"])
+        else:
+            assert not words & (set(lists["vocab"]) | set(lists["hidden_tune"]))

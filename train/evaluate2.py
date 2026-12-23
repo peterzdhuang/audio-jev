@@ -120,6 +120,8 @@ STAGES = {
              ("test_c", "test_c", "speech_commands"), ("noise_or_quiet", "noise_test", None)],
     # Conformer round: the fresh test set (fresh.py), scored once by fresh_once.py.
     "fresh": [("fresh_a", "fresh_a", None), ("fresh_b", "fresh_b", "fresh_b")],
+    # Accuracy round: the final test set (final.py), scored once by final_once.py.
+    "final": [("final_a", "final_a", None), ("final_b", "final_b", "final_b")],
 }
 
 
@@ -131,6 +133,9 @@ def run_all(model, max_clips=None, seed=0, stage="tune"):
     if stage == "fresh":
         import fresh
         lists["fresh_b"] = fresh.new_words()
+    if stage == "final":
+        import final
+        lists["final_b"] = final.new_words()
     vocab = Universe(lists["vocab"], prons, cache=STEP2 / "alikes_vocab.npy")
     rng = np.random.default_rng(seed)
     results, raw = {}, {}
@@ -164,6 +169,9 @@ def run_all(model, max_clips=None, seed=0, stage="tune"):
         if set_name.startswith("fresh"):
             import fresh
             folder = fresh.OUT
+        if set_name.startswith("final"):
+            import final
+            folder = final.OUT
         audio, rows, words, speakers = sets2.load(set_name, folder)
         rows, words, speakers = subset(rows, words, speakers)
         right = np.array([uni.index[w] for w in words])
