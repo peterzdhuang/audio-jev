@@ -80,8 +80,17 @@ ROUND = dict(ARCH="conformer", EPOCHS=6, LR=7e-4, SEED=2, P_ALIKE=0.6, P_MIX=0.2
 # Whisper round (owner, 2026-12-23): the Whisper-tiny encoder as the sound encoder, with the same lists, noise and
 # number of passes as ROUND. Lower LR, because the encoder starts pretrained. Start file: whisper.py.
 # Run:  uv run python train2.py --whisper <start.pt>      (run it again after a stop: it goes on from the last full pass)
-WHISPER = dict(ROUND, ARCH="whisper", LR=3e-4, SEED=3, CKPT=ROOT / "audio-decider-data" / "whisper" / "checkpoints")
-CONFIGS = {"--from": MORE_NONE, "--round": ROUND, "--whisper": WHISPER}
+RESUME = False
+WHISPER = dict(ROUND, ARCH="whisper", LR=3e-4, SEED=3, RESUME=True, CKPT=ROOT / "audio-decider-data" / "whisper" / "checkpoints")
+# Distillation (owner, 2026-12-23): the same Conformer goes on from cc8cb6c, and also learns to give the scores of the
+# fine-tuned Whisper-tiny teacher. Loss = half the usual loss + half "match the teacher", both scores softened by KD_T.
+# The teacher heard exactly the same audio (same clips, place, noise, speed): distill.py caches its sound vectors first.
+# Run:  uv run python train2.py --distill <cc8cb6c checkpoint>      (after distill.py; goes on after a stop, as above)
+TEACHER = False
+KD_SHARE, KD_T = 0.5, 2.0
+DISTILL = dict(ROUND, TEACHER=True, LR=5e-4, SEED=4, RESUME=True,
+               CKPT=ROOT / "audio-decider-data" / "distill" / "checkpoints")
+CONFIGS = {"--from": MORE_NONE, "--round": ROUND, "--whisper": WHISPER, "--distill": DISTILL}
 
 
 def change_speed(x, amount):
@@ -163,6 +172,44 @@ def make_batch_lists(labels, uni: Universe, rng):
     return options, target
 
 
+class Clips:
+    """The training clips and noise, and how one step's audio is made from them."""
+
+    def __init__(self, uni):
+        self.mswc, self.mswc_rows, words, _ = sets2.load("train")
+        self.sc, self.sc_rows, sc_words, _ = sets2.load("sc_train")
+        self.mswc_labels = np.array([uni.index[w] for w in words])
+        self.sc_labels = np.array([uni.index[w] for w in sc_words])
+        self.noise = torch.from_numpy(np.load(sets2.OUT / "noise_train.npy")).float().to(DEVICE) / 32768
+        self.n_sc = int(N_SPEECH * SC_SHARE)
+        self.n_mswc = N_SPEECH - self.n_sc
+        self.steps = len(self.mswc_rows) // self.n_mswc
+
+    def batch(self, order, step, rng):
+        """-> audio [256, 24000], word labels [256] (-1 = nothing said)"""
+        mi = np.sort(order[step * self.n_mswc:(step + 1) * self.n_mswc])
+        si = np.sort(rng.choice(len(self.sc_rows), self.n_sc, replace=False))
+        clips = np.concatenate([self.mswc[self.mswc_rows[mi]], self.sc[self.sc_rows[si]]])
+        labels = np.concatenate([self.mswc_labels[mi], self.sc_labels[si], np.full(N_QUIET, -1)])
+        wav = torch.cat([place(to_float(torch.from_numpy(clips).to(DEVICE)), self.noise),
+                         quiet_windows(self.noise, N_QUIET)])
+        return wav, labels
+
+    def repeatable_batch(self, epoch, step):
+        """The same audio every time for one (epoch, step): the teacher and the student must hear the same."""
+        if getattr(self, "epoch", None) != epoch:
+            self.epoch, self.order = epoch, np.random.default_rng([SEED, epoch]).permutation(len(self.mswc_rows))
+        torch.manual_seed(SEED * 10**6 + epoch * 10**5 + step)
+        return self.batch(self.order, step, np.random.default_rng([SEED, epoch, step]))
+
+
+def match_teacher(student, teacher):
+    """How far the student's softened confidences are from the teacher's (KL), per clip. T^2 keeps its pull the
+    same size whatever KD_T is (Hinton et al. 2015)."""
+    return KD_T ** 2 * F.kl_div((student / KD_T).log_softmax(1), (teacher / KD_T).log_softmax(1),
+                                reduction="batchmean", log_target=True)
+
+
 def main():
     start_from = sys.argv[2] if sys.argv[1:2] and sys.argv[1] in CONFIGS else None
     if start_from:
@@ -177,32 +224,29 @@ def main():
     homophones = uni.table.homophones.to(DEVICE)
     table = uni.table
 
-    mswc, mswc_rows, mswc_words, _ = sets2.load("train")
-    sc, sc_rows, sc_words, _ = sets2.load("sc_train")
-    mswc_labels = np.array([uni.index[w] for w in mswc_words])
-    sc_labels = np.array([uni.index[w] for w in sc_words])
-    noise_bank = torch.from_numpy(np.load(sets2.OUT / "noise_train.npy")).float().to(DEVICE) / 32768
+    data = Clips(uni)
 
     model = Matcher(ARCH).to(DEVICE)
     if start_from:
         model.load_state_dict(torch.load(start_from, map_location=DEVICE)["model"])
         print(f"continuing from {start_from} with {CONFIGS[sys.argv[1]]}")
     print(f"arch {ARCH}  LR {LR}  checkpoints {CKPT}")
-    print(f"device {DEVICE}  MSWC clips {len(mswc_rows)}  Speech Commands clips {len(sc_rows)}  "
+    print(f"device {DEVICE}  MSWC clips {len(data.mswc_rows)}  Speech Commands clips {len(data.sc_rows)}  "
           f"words {len(uni.words)}  pronunciations {len(uni.table.prons)}")
     print(f"params: sound {count_params(model.sound):,}  word {count_params(model.word):,}  "
           f"none {count_params(model.none):,}")
 
-    n_sc = int(N_SPEECH * SC_SHARE)
-    n_mswc = N_SPEECH - n_sc
-    steps_per_epoch = len(mswc_rows) // n_mswc
+    if TEACHER:
+        import distill
+        teacher = distill.Teacher(pron_ids)
+    steps_per_epoch = data.steps
     total = EPOCHS * steps_per_epoch
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, s / (0.03 * total)) * 0.5 * (1 + math.cos(math.pi * s / total)))
 
     first = 0
-    if ARCH == "whisper" and (CKPT / "last.pt").exists():
+    if RESUME and (CKPT / "last.pt").exists():
         saved = torch.load(CKPT / "last.pt", map_location=DEVICE)
         model.load_state_dict(saved["model"])
         opt.load_state_dict(saved["opt"])
@@ -215,15 +259,10 @@ def main():
     start = time.time()
     for epoch in range(first, EPOCHS):
         model.train()
-        order = rng.permutation(len(mswc_rows))
+        order = rng.permutation(len(data.mswc_rows))
         sums = np.zeros(3)
         for step in range(steps_per_epoch):
-            mi = np.sort(order[step * n_mswc:(step + 1) * n_mswc])
-            si = np.sort(rng.choice(len(sc_rows), n_sc, replace=False))
-            clips = np.concatenate([mswc[mswc_rows[mi]], sc[sc_rows[si]]])
-            labels = np.concatenate([mswc_labels[mi], sc_labels[si], np.full(N_QUIET, -1)])
-            wav = torch.cat([place(to_float(torch.from_numpy(clips).to(DEVICE)), noise_bank),
-                             quiet_windows(noise_bank, N_QUIET)])
+            wav, labels = data.repeatable_batch(epoch, step) if TEACHER else data.batch(order, step, rng)
             options, target = make_batch_lists(labels, uni, rng)
 
             # Words used this step: right words and their homophones, every list option,
@@ -255,6 +294,13 @@ def main():
             list_logits = model.option_scores(s, word_scores, torch.from_numpy(options).to(DEVICE))
             loss_b = F.cross_entropy(list_logits, torch.from_numpy(target).to(DEVICE))
             loss = loss_a + loss_b
+            if TEACHER:
+                t = teacher.sound_vectors(epoch, step, wav if step == 0 else None)
+                t_words = table.word_scores(t @ teacher.word_vectors.T)
+                t_list = teacher.model.option_scores(t, t_words, torch.from_numpy(options).to(DEVICE))
+                t_logits = t_words[:N_SPEECH][:, used_t] * teacher.model.scale()
+                kd = match_teacher(logits[:, used_t], t_logits) + match_teacher(list_logits, t_list)
+                loss = (1 - KD_SHARE) * loss + KD_SHARE * kd
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -262,7 +308,7 @@ def main():
             sums += [loss_a.item(), loss_b.item(), 1]
             if step % 500 == 0:
                 print(f"  epoch {epoch} step {step}/{steps_per_epoch} word loss {loss_a.item():.3f} "
-                      f"list loss {loss_b.item():.3f}  {(time.time() - start) / 60:.1f} min", flush=True)
+                      f"list loss {loss_b.item():.3f}  {f'teacher gap {kd.item():.3f}  ' if TEACHER else ''}{(time.time() - start) / 60:.1f} min", flush=True)
         mins = (time.time() - start) / 60
         torch.save({"model": model.state_dict(), "epoch": epoch, "minutes": mins, "arch": ARCH,
                     "opt": opt.state_dict(), "sched": sched.state_dict()}, CKPT / "tmp.pt")
