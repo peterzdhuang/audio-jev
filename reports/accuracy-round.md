@@ -203,7 +203,7 @@ Not measured: time to show, false alarms in talk or TV.
 - **Railway risk:** the current model's middle time there was 16.4 ms and its slowest 5% was 24.3 ms (`reports/deployed.md`),
   so its slow updates are already over 20 ms. The new one adds about 1 to 4 ms on the Mac; Railway was not measured.
 - The models folder grows by 61 MB (the word bank), and the server holds it in memory.
-- `deploy/stage.sh` does **not** copy `bank.f32` and `bank_sounds.txt` yet. It must before this model is deployed.
+- `deploy/stage.sh` now copies `bank.f32` and `bank_sounds.txt` (added 2026-12-23, see section 7).
 
 **Single clips** (C++, one clip each, so only a hint):
 
@@ -232,8 +232,8 @@ was not measured. Speed below is the same network shape with random weights, 1.5
 Recommendation: try fine-tuning the **Whisper-tiny encoder directly** before the WavLM teacher. It is one training job
 instead of three, small enough to run live, and has a clear license.
 
-**For the owner to settle:** SPEC.md says `none` looks "at the sound alone". The new `none` also looks at the options.
-SPEC.md was not changed.
+**Settled (owner, 2026-12-23):** `none` may see the options. Noted in SPEC.md, Parts. The owner also chose Whisper-tiny, used
+directly, and dropped the WavLM teacher.
 
 **Not done or not checked:** no clip was listened to; the training changes were not tested one by one; Railway speed, time to
 show and false alarms were not measured.
@@ -252,3 +252,36 @@ uv run python compare.py $C/tune_logits.npz $A/tune_logits.npz 1.385 1.09 $A/com
 uv run python export.py $A/models $A/checkpoints/new.pt $A/temperature.json
 uv run python final_once.py $A/checkpoints/new.pt $A/temperature.json   # once, only on the owner's go
 ```
+
+## 7. Faster C++ (2026-12-23)
+
+Where one update's time went (Mac, one thread, run back to back, middle of 200):
+
+| Part | Before | Now | How |
+|---|---|---|---|
+| Spectrogram | 2.12 ms | 0.55 ms | uses the symmetry of the sums (a quarter of the work) and skips the empty part of each band |
+| Sound encoder (Conformer) | 1.2-1.3 ms | same | |
+| Word bank search | about 0.9 ms | about 0.5 ms | looks at the first 48 of 128 numbers and skips words that can no longer win |
+
+The bank search is still **exact**: no word is dropped and no number is rounded, so accuracy does not change.
+A smaller bank was not needed. `check.py`: PASS for the new model (largest confidence gap 1.5e-6) and the current one.
+8-bit weights gave no gain on the Mac for the larger Whisper shape, so they are not used.
+
+Real server, 1 stream, 6 options, 3 runs each, taken in turns, while the Mac was training on battery:
+
+| ms per update | Middle | Slowest 5% |
+|---|---|---|
+| Live today (old code, step3c Conformer) | 6.6, 4.4, 4.1 | 12.9, 9.2, 5.9 |
+| cc8cb6c (old code) | 8.5, 6.2, 6.0 | 16.1, 9.4, 9.3 |
+| **cc8cb6c model, new code** | 3.5, 3.3, 3.2 | 7.0, 7.3, 6.3 |
+| Whisper-tiny shape, random weights, new code | 5.5, 6.0, 5.8 | 9.6, 11.2, 9.8 |
+
+**Railway, estimated, not measured.** Live today it was 16.4 ms middle and 24.3 ms slowest 5% (87 updates). Scaling by the
+Mac ratio to today's code (0.68 back to back, 0.75 in the server; Whisper 1.09 and 1.3):
+
+| | Middle | Slowest 5% | Goal 20 ms |
+|---|---|---|---|
+| cc8cb6c model, new code | 11-12 ms | 17-18 ms | likely met |
+| Whisper-tiny | 18-21 ms | 26-32 ms | likely **missed** |
+
+The estimate is rough: Railway has another kind of CPU and shares it with others.
