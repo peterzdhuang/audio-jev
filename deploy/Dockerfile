@@ -15,7 +15,9 @@ RUN set -e; case "$(uname -m)" in \
     echo "$sum  /tmp/$f" | sha256sum -c -; \
     mkdir -p /opt/onnxruntime; tar xzf /tmp/$f -C /opt/onnxruntime --strip-components=1; rm /tmp/$f
 COPY . /app
-RUN make -C /app/audio-decider/server ORT_DIR=/opt/onnxruntime BOOST_INCLUDE=/usr/include build/server
+# Boost sits in /usr/include; passing that as -isystem breaks g++'s #include_next <stdlib.h>, so link it elsewhere.
+RUN mkdir -p /opt/boost && ln -s /usr/include/boost /opt/boost/boost \
+ && make -C /app/audio-decider/server ORT_DIR=/opt/onnxruntime BOOST_INCLUDE=/opt/boost build/server
 
 FROM debian:trixie-slim
 COPY --from=build /opt/onnxruntime/lib /opt/onnxruntime/lib

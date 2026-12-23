@@ -2,6 +2,7 @@
 bars with check.py's Python confidences.
 
     cd cpp/tools && uv run --with websockets ../../web/play_clips.py [models_dir] [--port 8765]
+    ... play_clips.py --url wss://HOST/     (a deployed server instead of 127.0.0.1)
 
 The server must already run with the same models (server/build/server --max-streams 4 --models DIR).
 
@@ -49,7 +50,7 @@ async def same_window(url, audio, options):
         w = as_int16(check.window(audio))
         for i in range(0, len(w), CHUNK):
             await ws.send(w[i:i + CHUNK].tobytes())
-        msg = await latest(ws, 0.35)  # at least 3 updates after the last chunk
+        msg = await latest(ws, 1.0)  # several updates after the last chunk; over the internet the full window lands ~0.5 s later
         return msg["confidences"]
 
 
@@ -79,9 +80,9 @@ async def missing_word(url):
 async def main():
     args = sys.argv[1:]
     port = args[args.index("--port") + 1] if "--port" in args else "8765"
-    args = [a for a in args if a not in ("--port", port)]
+    url = args[args.index("--url") + 1] if "--url" in args else f"ws://127.0.0.1:{port}/"
+    args = [a for a in args if a not in ("--port", port, "--url", url)]
     models = Path(args[0]) if args else check.ROOT / "audio-decider-data" / "step3c" / "models"
-    url = f"ws://127.0.0.1:{port}/"
     m, prons = check.load_model(models), check.load_prons()
     worst, failures = 0.0, []
 
