@@ -53,29 +53,3 @@ From [reports/step3-conformer.md](reports/step3-conformer.md).
 | Right word on top, known words (fresh A) | 87.8% | 95% (not met) |
 | Right word on top, new words (fresh B) | 90.2% | 85% (met) |
 | Time per update, C++ server on CPU | ~11.5 ms (p50) | under 20 ms (met) |
-
-## Layout
-
-| Path | What |
-|---|---|
-| `SPEC.md` | The spec |
-| `train/` | Python data prep, model, training, export |
-| `splits/` | Fixed speaker split and hidden-word lists |
-| `cpp/` | C++ model and spectrogram (ONNX Runtime), one clip in |
-| `live/` | Live mic, bars in the terminal |
-| `server/` | WebSocket server; also serves the web page |
-| `web/` | Web page and mic worklet |
-| `tests/spec/` | Draft tests from spec rules |
-| `reports/` | Step reports |
-| `docs/` | Architecture diagram |
-
-## Status
-
-Done: steps 1-6 of the spec build order (training, `none`, confidence, C++ clip,
-live mic, server, web page). Left:
-
-- Right-on-top on known words is below the 95% goal; `none` on sound-alike lists
-  is 38-53% (goal 90%). See [reports/step3-conformer.md](reports/step3-conformer.md).
-- Time to show and false alarms are not measured yet.
-- The spectrogram in C++ is temporary; step 7 (CUDA spectrogram) is not started.
-- No one has spoken into the web page yet ([reports/web.md](reports/web.md)).
