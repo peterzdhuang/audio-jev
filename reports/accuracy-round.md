@@ -421,3 +421,26 @@ The spec does not say which kind of list the goals mean, so both are shown.
 The speakers are not new either (section 2). cc8cb6c and the teacher were not scored on this set.
 
 Per-list numbers: `reports/accuracy_final_results.json` ("conformer" is live today, "new" is the student).
+
+## 10. Smaller word bank for the upload (2026-12-24)
+
+The word bank was 58.8 MB of 32-bit floats and the Railway upload timed out. It is now `bank.i8`: 128 int8 numbers and one scale per
+word, 15.2 MB. The server turns it back into floats when it starts. Nothing else in the model changed. Chosen on tune only; the final
+test was not scored again, so section 9 was measured with the float bank.
+
+Full tune sets, same clips and lists, change in percent right against the float bank. "Moved" = answers (one clip with one list) where some confidence moves by over 0.01:
+
+| Bank | Size | Largest change on any list | Top answer changes | Moved | Largest move |
+|---|---|---|---|---|---|
+| float16 | 29.4 MB | 0.01 | 11 of 425,730 | 0 | 0.001 |
+| **int8, a scale per word** | 15.2 MB | 0.02 | 316 of 425,730 | 1,421 (0.33%) | 0.028 |
+| int8, a scale per column | 14.7 MB | 0.09 | 451 of 425,730 | 5,879 (1.4%) | 0.035 |
+
+**Rule 16 (proposed)** asks for the same top option as Python on every test clip and confidences within 0.01. `check.py` still says **PASS** on its 11
+clips (largest gap 0.0035, was 0.0000012). On all tune clips int8 breaks the rule on a few answers in a thousand; float16 would keep every
+confidence within 0.01.
+
+Mac server, 3 runs each, in turns, ms per update: float bank 10.8, 11.5, 10.6 middle and 11.9, 12.7, 12.1 slowest 5%;
+int8 bank 10.6, 11.8, 11.8 and 11.6, 12.8, 12.6. No clear change. Start time is the same.
+
+Models exported before this (`bank.f32`) need `export.py` again to run with the new C++.

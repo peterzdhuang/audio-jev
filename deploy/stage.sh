@@ -19,7 +19,7 @@ cp "$repo"/web/index.html "$repo"/web/worklet.js "$out/audio-decider/web/"
 cp "$models"/sound_encoder.onnx "$models"/word_encoder.onnx "$models"/none_score.onnx "$models"/scale.txt \
   "$out/audio-decider-data/step3c/models/"
 # The word bank: only models whose `none` sees the options have one. Without it such a server refuses to start.
-for f in bank.f32 bank_sounds.txt; do
+for f in bank.i8 bank_sounds.txt; do
   if [ -f "$models/$f" ]; then cp "$models/$f" "$out/audio-decider-data/step3c/models/"; fi
 done
 cp "$data"/raw/cmudict/cmudict.dict "$data"/raw/cmudict/LICENSE "$out/audio-decider-data/raw/cmudict/"

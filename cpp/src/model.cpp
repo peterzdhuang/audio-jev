@@ -110,17 +110,21 @@ Model::Model(const std::string& models, const std::string& dict_path, int thread
       scale_(read_scale(models + "/scale.txt")),
       dict_(load_dict(dict_path)) {
   if (none_.GetInputCount() == 1) return;  // `none` looks at the sound alone: no bank needed
-  std::ifstream sounds(models + "/bank_sounds.txt"), vectors(models + "/bank.f32", std::ios::binary);
+  std::ifstream sounds(models + "/bank_sounds.txt"), vectors(models + "/bank.i8", std::ios::binary);
   std::string line;
   while (std::getline(sounds, line)) bank_row_.emplace(line, int(bank_row_.size()));
-  std::vector<float> v(EMBED);
-  for (size_t row = 0; row < bank_row_.size() && vectors.read(reinterpret_cast<char*>(v.data()), EMBED * sizeof(float)); ++row) {
-    bank_head_.insert(bank_head_.end(), v.begin(), v.begin() + HEAD);
-    bank_tail_.insert(bank_tail_.end(), v.begin() + HEAD, v.end());
+  // Each row: its scale (float), then 128 int8 numbers (train/export.py write_bank). Kept in memory as floats.
+  float scale, v[EMBED];
+  int8_t numbers[EMBED];
+  for (size_t row = 0; row < bank_row_.size() && vectors.read(reinterpret_cast<char*>(&scale), sizeof scale) &&
+                       vectors.read(reinterpret_cast<char*>(numbers), sizeof numbers); ++row) {
+    for (int k = 0; k < EMBED; ++k) v[k] = numbers[k] * scale;
+    bank_head_.insert(bank_head_.end(), v, v + HEAD);
+    bank_tail_.insert(bank_tail_.end(), v + HEAD, v + EMBED);
     bank_tail_length_.push_back(std::sqrt(dot(&v[HEAD], &v[HEAD], EMBED - HEAD)));
   }
   if (bank_row_.empty() || bank_tail_length_.size() != bank_row_.size() || vectors.peek() != EOF)
-    throw std::runtime_error("missing or broken word bank (bank_sounds.txt, bank.f32) in " + models);
+    throw std::runtime_error("missing or broken word bank (bank_sounds.txt, bank.i8) in " + models);
 }
 
 // Cosine of the best bank pronunciation that no option has: does an unlisted word fit better?

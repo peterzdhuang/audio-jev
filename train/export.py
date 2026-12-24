@@ -15,7 +15,8 @@ Writes (same names and shapes as cpp/tools/export_random.py, plus none_score.onn
   With the list-aware `none` (model.ListNone), none_score.onnx also takes the options' cosines [N, K] and the best
   unlisted word's cosine [N], and the word bank it needs is written too:
   bank_sounds.txt      every pronunciation in the sounds dictionary, one per line
-  bank.f32             its word vector, 128 little-endian floats, same order
+  bank.i8              its word vector, same order: one little-endian float (the row's scale), then 128 int8 numbers;
+                       number x scale = the vector. A quarter of the size of floats, for a small deploy upload
   weights.pt           the folded PyTorch weights, for cpp/tools/check.py.
 """
 
@@ -24,6 +25,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from model import N_MELS, WINDOW_SAMPLES, Bank, ListNone, Matcher
@@ -59,6 +61,15 @@ def turn(m, vectors):
     first[:, :len(q)] = first[:, :len(q)] @ q
 
 
+def write_bank(vectors, path):
+    """[N, 128] floats -> bank.i8 (see the top of this file). Each row's biggest number becomes 127."""
+    v = np.asarray(vectors, dtype="<f4")
+    rows = np.empty(len(v), dtype=[("scale", "<f4"), ("numbers", "i1", v.shape[1])])
+    rows["scale"] = np.abs(v).max(1) / 127
+    rows["numbers"] = np.rint(v / rows["scale"][:, None])
+    rows.tofile(path)
+
+
 def main():
     """uv run python export.py [out_dir] [checkpoint temperature.json]"""
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else STEP3 / "models"
@@ -81,7 +92,7 @@ def main():
         none_in, names = (*none_in, torch.zeros(2, 3), torch.zeros(2)), [*names, "option_cosines", "best_unlisted"]
         bank = Bank(m, [], load_prons())
         (out / "bank_sounds.txt").write_text("".join(" ".join(p) + "\n" for p in bank.prons))
-        bank.vectors.numpy().astype("<f4").tofile(out / "bank.f32")
+        write_bank(bank.vectors, out / "bank.i8")
     axes = {n: {0: "n"} for n in [*names, "none_score"]}
     if len(names) > 1:
         axes["option_cosines"][1] = "k"

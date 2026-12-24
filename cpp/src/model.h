@@ -30,7 +30,7 @@ class Model {
  public:
   // models_dir holds sound_encoder.onnx, word_encoder.onnx, none_score.onnx and scale.txt.
   // When none_score.onnx also looks at the option list (train/model.py ListNone), also the word bank:
-  // bank_sounds.txt (one pronunciation per line) and bank.f32 (its word vector, 128 floats, same order).
+  // bank_sounds.txt (one pronunciation per line) and bank.i8 (its word vector, made small: train/export.py).
   // The temperature is already folded into scale.txt and none_score.onnx (train/export.py).
   // threads: ONNX Runtime threads per call (0 = its default, all cores). A server that already
   // runs many calls side by side passes 1, so the calls don't fight over cores.
