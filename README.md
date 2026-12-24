@@ -47,11 +47,19 @@ Source: [docs/architecture.drawio](docs/architecture.drawio) (open in
 
 ## Results
 
-Conformer model, fresh test set scored once, 10 options + `none`.
-From [reports/step3-conformer.md](reports/step3-conformer.md).
+Conformer trained to match a fine-tuned Whisper-tiny, frozen test set scored once (2026-12-24), 10 options + `none`.
+A = known words, B = words never trained on. From [reports/accuracy-round.md](reports/accuracy-round.md), sections 9 and 10.
 
-| Check | Result | Spec goal |
-|---|---|---|
-| Right word on top, known words (fresh A) | 87.8% | 95% (not met) |
-| Right word on top, new words (fresh B) | 90.2% | 85% (met) |
-| Time per update, C++ server on CPU | ~11.5 ms (p50) | under 20 ms (met) |
+| Check | Lists | A | B | Spec goal |
+|---|---|---|---|---|
+| Right word on top | random | 95.3% | 91.7% | 95% A, 85% B (met) |
+| | sound-alike | 87.2% | 81.3% | 95% A, 85% B (not met) |
+| Says `none` when the word is not listed | random | 99.3% | 99.5% | 90% (met) |
+| | sound-alike | 72.9% | 67.9% | 90% (not met) |
+
+| Time per update, one person talking | Middle | Slowest 5% | Spec goal |
+|---|---|---|---|
+| Live on Railway (5 readings of 10 s, 2026-12-24) | 6.5-8.4 ms | 10.3-17.1 ms | 20 ms is set for the Mac only |
+| Mac | 10.6-11.8 ms | 11.6-12.8 ms | under 20 ms (met) |
+
+The test was scored before the word bank was made smaller for the upload; on tune clips that moved no list by more than 0.02 points.
