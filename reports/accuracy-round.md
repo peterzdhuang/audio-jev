@@ -1,7 +1,7 @@
 # Accuracy round: why it misses, and one combined run of cheap fixes
 
 Date: 2026-12-22. Spec: SPEC.md (draft 5). Owner: "I need the accuracy to be better."
-All numbers here are on **tune** clips. The new final test set (section 2) has not been scored.
+Numbers in sections 1-8 are on **tune** clips. The final test set (section 2) was scored once, on 2026-12-24: see section 9.
 
 ## 1. Why the current Conformer misses
 
@@ -385,3 +385,39 @@ uv run python distill.py                                      # save the teacher
 uv run python train2.py --distill $A/checkpoints/last.pt      # student, 213 min
 # then fit_none.py, evaluate2.py, --shift, evaluate2.py, calibrate.py, compare.py, export.py as in "How to rerun" above, with S for A
 ```
+
+## 9. Final test, scored once (2026-12-24)
+
+The owner chose the student and said to deploy. `train/final_once.py` scored it once on the frozen set of section 2 (hashes checked first),
+next to today's live model (step3c). Nothing was tuned or changed after seeing these numbers. The set is now used up.
+
+Percent right, 10 options + `none`, 95% intervals that re-draw speakers and words; the change is paired. "A" is final_a (known
+words, 52,588 clips), "B" is final_b (words never trained or tuned on, 20,736 clips).
+
+| Final test list | Live today | Student (95%) | Change (95%) | Confidence gap, now -> student |
+|---|---|---|---|---|
+| **A, random** | 92.7 | **95.3** (94.4-96.1) | +2.6 (+2.2, +3.1) | 4.6 -> 2.1 |
+| A, sound-alike | 83.6 | 87.2 (85.7-88.7) | +3.6 (+3.1, +4.2) | 10.8 -> 2.9 |
+| A, random, left out | 99.2 | 99.3 (99.2-99.5) | +0.1 (+0.0, +0.3) | 1.2 -> 1.2 |
+| A, sound-alike, left out | 44.0 | 72.9 (71.2-74.4) | +28.9 (+27.5, +30.1) | 16.9 -> 4.4 |
+| **B, random** | 89.6 | **91.7** (90.1-93.0) | +2.1 (+1.4, +2.9) | 1.9 -> 1.4 |
+| B, sound-alike | 80.1 | 81.3 (79.0-83.3) | +1.2 (+0.3, +2.1) | 6.6 -> 1.7 |
+| B, random, left out | 99.4 | 99.5 (99.3-99.7) | +0.2 (-0.0, +0.4) | 1.0 -> 0.9 |
+| B, sound-alike, left out | 46.2 | 67.9 (65.8-69.4) | +21.7 (+20.0, +23.1) | 17.8 -> 9.6 |
+
+Against the spec goals:
+
+| Goal | Student | |
+|---|---|---|
+| Right on top, 95% on A | 95.3 random; 87.2 sound-alike | random **met**, only just (interval 94.4-96.1); sound-alike **not met** |
+| Right on top, 85% on B | 91.7 random; 81.3 sound-alike | random **met**; sound-alike **not met** |
+| `none`, 90% | random 99.3 A, 99.5 B; sound-alike 72.9 A, 67.9 B | random **met**; sound-alike **not met** |
+| Confidence gap under 3 on A | 2.1 random; 2.9 sound-alike; left out 1.2 random, 4.4 sound-alike | **met** except sound-alike, left out |
+| Confidence gap under 5 on B | 1.4 random; 1.7 sound-alike; left out 0.9 random, 9.6 sound-alike | **met** except sound-alike, left out |
+
+The spec does not say which kind of list the goals mean, so both are shown.
+
+**Test C was not scored.** No unused Speech Commands clips are left (section 2). On tune, the student had 98.6 random and 93.4 left out.
+The speakers are not new either (section 2). cc8cb6c and the teacher were not scored on this set.
+
+Per-list numbers: `reports/accuracy_final_results.json` ("conformer" is live today, "new" is the student).
