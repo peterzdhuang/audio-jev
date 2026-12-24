@@ -281,7 +281,107 @@ Mac ratio to today's code (0.68 back to back, 0.75 in the server; Whisper 1.09 a
 
 | | Middle | Slowest 5% | Goal 20 ms |
 |---|---|---|---|
-| cc8cb6c model, new code | 11-12 ms | 17-18 ms | likely met |
+| cc8cb6c model, new code | 11-12 ms | 17-18 ms (later: 17-21, section 8) | borderline |
 | Whisper-tiny | 18-21 ms | 26-32 ms | likely **missed** |
 
 The estimate is rough: Railway has another kind of CPU and shares it with others.
+
+## 8. Whisper-tiny as teacher, and the student (2026-12-23)
+
+**Teacher:** the Whisper-tiny sound encoder, fine-tuned for 6 passes. **Student:** the same Conformer as cc8cb6c (same size),
+started from cc8cb6c and trained for 6 more passes to match the teacher's scores as well as the labels.
+Both got a new `none` head and the same `none` rule as section 3 (teacher lowered by 0.20, student by 0.10).
+Tune clips only. **The frozen test has still not been scored.**
+
+### Student vs cc8cb6c
+
+Same clips and lists, paired 95% intervals. Confidence gap (ECE) in points, each model with its own temperature (student 1.105).
+
+| Tune list | cc8cb6c | Student (95%) | Change (95%) | Confidence gap | Teacher |
+|---|---|---|---|---|---|
+| Known, random | 95.1 | 95.1 (94.6-95.6) | +0.0 (-0.2, +0.2) | 2.0 -> 1.7 | 95.1 |
+| **Known, sound-alike** | 86.0 | 86.8 (86.0-87.7) | **+0.9** (+0.6, +1.1) | 3.0 -> 2.0 | 87.8 |
+| Known, random, left out | 99.3 | 99.4 (99.3-99.5) | +0.1 (+0.0, +0.2) | 1.0 -> 1.1 | 99.6 |
+| **Known, sound-alike, left out** | 69.4 | 73.9 (73.0-74.7) | **+4.5** (+4.1, +4.8) | 6.4 -> 4.6 | 77.2 |
+| Hidden, random | 92.4 | 91.9 (90.3-93.4) | -0.4 (-1.1, +0.2) | 2.7 -> 2.3 | 92.3 |
+| Hidden, sound-alike | 76.7 | 76.7 (73.4-79.9) | -0.0 (-1.0, +1.0) | 1.9 -> 0.7 | 78.2 |
+| Hidden, random, left out | 98.6 | 98.7 (98.1-99.2) | +0.1 (-0.2, +0.4) | 2.1 -> 2.1 | 99.1 |
+| **Hidden, sound-alike, left out** | 52.6 | 56.9 (53.1-61.0) | **+4.4** (+3.1, +5.6) | 14.9 -> 13.0 | 60.5 |
+| Speech Commands, random | 98.3 | 98.6 (97.8-99.2) | +0.3 (-0.0, +0.7) | 0.4 -> 0.2 | 98.7 |
+| Speech Commands, left out | 92.7 | 93.4 (91.2-95.3) | +0.7 (-0.0, +1.4) | 0.3 -> 1.0 | 94.3 |
+| Only noise or quiet (104) | 100 | 100 | 0 | 1.2 -> 0.6 | 100 |
+
+Known random is equal by design: the `none` rule sets every model to 95% there, on these same clips.
+
+**One close word** (like the spec's "wife" with `wifi, billing, phone`): right word left out, 1 of its 3 nearest sound-alikes,
+the rest random. 8,000 tune clips each. The close word is drawn differently from section 4, so do not compare across.
+
+| Words, options | cc8cb6c | Student | Change (95%) | Teacher |
+|---|---|---|---|---|
+| Known, 3 | 86.0 | 88.4 | +2.4 (+1.6, +3.3) | 90.6 |
+| Known, 10 | 88.7 | 90.6 | +1.9 (+1.2, +2.8) | 92.0 |
+| Hidden, 3 | 79.9 | 81.6 | +1.8 (+0.9, +2.7) | 84.2 |
+| Hidden, 10 | 83.1 | 84.7 | +1.6 (+0.6, +2.5) | 86.7 |
+
+### Verdict
+
+- **Better, a little, at one thing: sound-alikes.** Mostly saying `none` when the right word is missing.
+- **No real change on random lists or on picking a new (hidden) word.** Hidden random is 0.4 lower, within the noise.
+- **The 90% `none` goal on sound-alike lists is still missed:** 73.9% known, 56.9% hidden.
+- **It is not proven that the teacher caused the gain.** The student also had 6 more passes and a freshly fitted `none` head.
+  No run with the same passes and no teacher was made. The student got about half of the teacher's gain on known sound-alike lists and
+  on hidden ones with the word left out, and none of it on hidden sound-alikes with the word in.
+- **The quick checks per pass** (2,000 clips, old-style `none` part) are mostly flat. From pass 1 to 6 known random fell, 91.7 -> 89.7, while known
+  sound-alike left out rose, 59.1 -> 68.6: much of that is `none` getting more eager. The table above holds known random equal, so
+  its gains are not just that. cc8cb6c's last quick check was 89.7 and 64.1.
+
+### Single clips (C++, one clip each, only a hint)
+
+| Said | Options | cc8cb6c | Student | Teacher | Spec |
+|---|---|---|---|---|---|
+| for | four, five | four 68% | four 56% | four 55% | four |
+| wife | wifi, billing, phone | none 59% | **wifi 67%, wrong** | none 73% | none |
+| internet | wifi, billing, phone | none 100% | none 100% | none 100% | none |
+| five | five, fine, nine, wifi | none 90% | none 75%, wrong | none 79% | five |
+
+The student fails the spec's own "wife" case on this clip; cc8cb6c does not. Over 8,000 clips of that kind it is better, not worse.
+
+### C++ and speed
+
+`check.py`: **PASS** for the student (largest confidence gap 1.2e-6) and the teacher (3.9e-6). `test_split.py`, `test_model.py`: 6 passed.
+
+Real server, 1 stream, 6 options, 3 runs each, taken in turns, Mac otherwise idle:
+
+| ms per update | Middle | Slowest 5% |
+|---|---|---|
+| Live today (old code, step3c) | 14.0, 14.2, 14.4 | 15.5, 16.6, 15.6 |
+| cc8cb6c, new code | 10.4, 11.1, 11.6 | 11.7, 13.1, 13.3 |
+| **Student, new code** | 11.5, 11.7, 11.6 | 13.2, 12.8, 13.3 |
+| Whisper-tiny itself | 18.1, 18.0, 17.0 | 19.4, 19.4, 19.7 |
+
+All times are higher than in section 7, for the unchanged programs too. A likely cause is that an idle Mac runs its CPU slower;
+this was not checked. Only compare rows within one table.
+
+**Railway, estimated, not measured** (live today: 16.4 middle, 24.3 slowest 5%). The student has the same shape and code as cc8cb6c.
+Low end uses section 7's back-to-back ratio (0.68), high end this table's (0.82 middle, 0.85 slowest 5%):
+
+| | Middle | Slowest 5% | Goal 20 ms |
+|---|---|---|---|
+| Student (and cc8cb6c, new code) | 11-13 ms | 17-21 ms | middle met; slowest 5% **borderline** |
+| Whisper-tiny itself | 18-21 ms | 26-32 ms | slowest 5% likely missed |
+
+This replaces section 7's "17-18 ms, likely met" for the slowest 5%.
+
+### Not done
+
+Frozen test not scored. No control run without the teacher. Railway not measured. Nothing pushed or deployed.
+
+### How to rerun
+
+```
+cd audio-decider/train      # W = ../../audio-decider-data/whisper, A = .../accuracy, S = .../distill
+uv run python train2.py --whisper $W/start.pt                # teacher (start.pt is made by whisper.py), about 4.5 h awake
+uv run python distill.py                                      # save the teacher's scores, about 1 h, 1.8 GB
+uv run python train2.py --distill $A/checkpoints/last.pt      # student, 213 min
+# then fit_none.py, evaluate2.py, --shift, evaluate2.py, calibrate.py, compare.py, export.py as in "How to rerun" above, with S for A
+```

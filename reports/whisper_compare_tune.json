@@ -1,0 +1,272 @@
+{
+ "lists": {
+  "hidden_alike": {
+   "n": 10103,
+   "v1": 0.7671,
+   "v1_ci95": [
+    0.7319,
+    0.8
+   ],
+   "conformer": 0.7824,
+   "conformer_ci95": [
+    0.7511,
+    0.8137
+   ],
+   "gap": 0.0153,
+   "gap_ci95": [
+    0.0018,
+    0.0295
+   ],
+   "ece_v1": 0.019,
+   "ece_conformer": 0.0083
+  },
+  "hidden_none_alike": {
+   "n": 10103,
+   "v1": 0.5258,
+   "v1_ci95": [
+    0.4866,
+    0.5672
+   ],
+   "conformer": 0.6054,
+   "conformer_ci95": [
+    0.5661,
+    0.6447
+   ],
+   "gap": 0.0796,
+   "gap_ci95": [
+    0.0612,
+    0.0964
+   ],
+   "ece_v1": 0.1494,
+   "ece_conformer": 0.1096
+  },
+  "hidden_none_random": {
+   "n": 10103,
+   "v1": 0.9863,
+   "v1_ci95": [
+    0.9812,
+    0.9908
+   ],
+   "conformer": 0.9906,
+   "conformer_ci95": [
+    0.9865,
+    0.9942
+   ],
+   "gap": 0.0043,
+   "gap_ci95": [
+    0.0009,
+    0.0079
+   ],
+   "ece_v1": 0.0208,
+   "ece_conformer": 0.0165
+  },
+  "hidden_random": {
+   "n": 10103,
+   "v1": 0.9236,
+   "v1_ci95": [
+    0.9074,
+    0.9376
+   ],
+   "conformer": 0.9232,
+   "conformer_ci95": [
+    0.9064,
+    0.9373
+   ],
+   "gap": -0.0004,
+   "gap_ci95": [
+    -0.0085,
+    0.0082
+   ],
+   "ece_v1": 0.0274,
+   "ece_conformer": 0.0138
+  },
+  "known_alike": {
+   "n": 91313,
+   "v1": 0.8596,
+   "v1_ci95": [
+    0.8514,
+    0.8678
+   ],
+   "conformer": 0.8779,
+   "conformer_ci95": [
+    0.8699,
+    0.8862
+   ],
+   "gap": 0.0182,
+   "gap_ci95": [
+    0.0151,
+    0.0216
+   ],
+   "ece_v1": 0.0299,
+   "ece_conformer": 0.0183
+  },
+  "known_none_alike": {
+   "n": 91313,
+   "v1": 0.6942,
+   "v1_ci95": [
+    0.6847,
+    0.7034
+   ],
+   "conformer": 0.7721,
+   "conformer_ci95": [
+    0.7629,
+    0.7804
+   ],
+   "gap": 0.0779,
+   "gap_ci95": [
+    0.0734,
+    0.0825
+   ],
+   "ece_v1": 0.0643,
+   "ece_conformer": 0.0375
+  },
+  "known_none_random": {
+   "n": 91313,
+   "v1": 0.9933,
+   "v1_ci95": [
+    0.9922,
+    0.9943
+   ],
+   "conformer": 0.9959,
+   "conformer_ci95": [
+    0.995,
+    0.9967
+   ],
+   "gap": 0.0026,
+   "gap_ci95": [
+    0.0018,
+    0.0034
+   ],
+   "ece_v1": 0.0099,
+   "ece_conformer": 0.0075
+  },
+  "known_random": {
+   "n": 91313,
+   "v1": 0.9508,
+   "v1_ci95": [
+    0.9462,
+    0.9557
+   ],
+   "conformer": 0.9508,
+   "conformer_ci95": [
+    0.9456,
+    0.9559
+   ],
+   "gap": -0.0001,
+   "gap_ci95": [
+    -0.0024,
+    0.0021
+   ],
+   "ece_v1": 0.0196,
+   "ece_conformer": 0.0086
+  },
+  "noise_or_quiet": {
+   "n": 104,
+   "v1": 1.0,
+   "v1_ci95": [
+    1.0,
+    1.0
+   ],
+   "conformer": 1.0,
+   "conformer_ci95": [
+    1.0,
+    1.0
+   ],
+   "gap": 0.0,
+   "gap_ci95": [
+    0.0,
+    0.0
+   ],
+   "ece_v1": 0.0124,
+   "ece_conformer": 0.0065
+  },
+  "speech_commands_none_random": {
+   "n": 9981,
+   "v1": 0.9272,
+   "v1_ci95": [
+    0.9051,
+    0.9476
+   ],
+   "conformer": 0.9429,
+   "conformer_ci95": [
+    0.9216,
+    0.9602
+   ],
+   "gap": 0.0157,
+   "gap_ci95": [
+    0.0056,
+    0.0264
+   ],
+   "ece_v1": 0.0034,
+   "ece_conformer": 0.0051
+  },
+  "speech_commands_random": {
+   "n": 9981,
+   "v1": 0.9827,
+   "v1_ci95": [
+    0.9738,
+    0.9895
+   ],
+   "conformer": 0.9868,
+   "conformer_ci95": [
+    0.9787,
+    0.9928
+   ],
+   "gap": 0.0041,
+   "gap_ci95": [
+    0.0002,
+    0.0083
+   ],
+   "ece_v1": 0.0044,
+   "ece_conformer": 0.0033
+  }
+ },
+ "matched_none": {
+  "anchor": "known_random",
+  "shift": 0.0,
+  "hidden_alike": {
+   "v1": 0.7671,
+   "conformer": 0.7824
+  },
+  "hidden_none_alike": {
+   "v1": 0.5258,
+   "conformer": 0.6054
+  },
+  "hidden_none_random": {
+   "v1": 0.9863,
+   "conformer": 0.9906
+  },
+  "hidden_random": {
+   "v1": 0.9236,
+   "conformer": 0.9232
+  },
+  "known_alike": {
+   "v1": 0.8596,
+   "conformer": 0.8779
+  },
+  "known_none_alike": {
+   "v1": 0.6942,
+   "conformer": 0.7721
+  },
+  "known_none_random": {
+   "v1": 0.9933,
+   "conformer": 0.9959
+  },
+  "known_random": {
+   "v1": 0.9508,
+   "conformer": 0.9508
+  },
+  "noise_or_quiet": {
+   "v1": 1.0,
+   "conformer": 1.0
+  },
+  "speech_commands_none_random": {
+   "v1": 0.9272,
+   "conformer": 0.9429
+  },
+  "speech_commands_random": {
+   "v1": 0.9827,
+   "conformer": 0.9868
+  }
+ }
+}

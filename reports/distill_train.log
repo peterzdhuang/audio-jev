@@ -1,0 +1,71 @@
+continuing from /Users/peterhuang/.kiro/crew/workspace-member-mate/audio-decider-data/accuracy/checkpoints/last.pt with {'ARCH': 'conformer', 'EPOCHS': 6, 'LR': 0.0005, 'SEED': 4, 'P_ALIKE': 0.6, 'P_MIX': 0.2, 'SPEED': 0.1, 'SPEC_MASK': (10, 5), 'ALIKES_IN_WORD_LOSS': True, 'N_NEGATIVES': 1000, 'CKPT': PosixPath('/Users/peterhuang/.kiro/crew/workspace-member-mate/worktrees/mate/audio-decider-data/distill/checkpoints'), 'TEACHER': True, 'RESUME': True}
+arch conformer  LR 0.0005  checkpoints /Users/peterhuang/.kiro/crew/workspace-member-mate/worktrees/mate/audio-decider-data/distill/checkpoints
+device mps  MSWC clips 988837  Speech Commands clips 84843  words 14994  pronunciations 17333
+params: sound 2,174,224  word 480,896  none 8,321
+  epoch 0 step 0/4895 word loss 0.895 list loss 0.477  teacher gap 1.384  0.0 min
+  epoch 0 step 500/4895 word loss 0.634 list loss 0.365  teacher gap 1.298  3.5 min
+  epoch 0 step 1000/4895 word loss 0.834 list loss 0.488  teacher gap 1.248  7.0 min
+  epoch 0 step 1500/4895 word loss 0.809 list loss 0.539  teacher gap 1.453  10.5 min
+  epoch 0 step 2000/4895 word loss 0.837 list loss 0.510  teacher gap 1.492  14.1 min
+  epoch 0 step 2500/4895 word loss 0.861 list loss 0.487  teacher gap 1.344  17.6 min
+  epoch 0 step 3000/4895 word loss 1.073 list loss 0.541  teacher gap 1.406  21.1 min
+  epoch 0 step 3500/4895 word loss 0.843 list loss 0.477  teacher gap 1.489  24.6 min
+  epoch 0 step 4000/4895 word loss 0.795 list loss 0.535  teacher gap 1.443  28.2 min
+  epoch 0 step 4500/4895 word loss 0.782 list loss 0.488  teacher gap 1.270  31.7 min
+epoch 0: word loss 0.819 list loss 0.470 scale 38.3 34.5 min | quick tune: known_random 0.917  known_alike 0.852  known_none_random 0.995  known_none_alike 0.591  hidden_random 0.871  hidden_alike 0.754  hidden_none_random 0.989  hidden_none_alike 0.445  speech_commands_random 0.980  speech_commands_none_random 0.842  noise_or_quiet 1.000
+  epoch 1 step 0/4895 word loss 0.798 list loss 0.535  teacher gap 1.262  34.7 min
+  epoch 1 step 500/4895 word loss 0.759 list loss 0.390  teacher gap 1.371  38.1 min
+  epoch 1 step 1000/4895 word loss 0.819 list loss 0.519  teacher gap 1.212  41.6 min
+  epoch 1 step 1500/4895 word loss 0.998 list loss 0.577  teacher gap 1.339  45.2 min
+  epoch 1 step 2000/4895 word loss 0.487 list loss 0.424  teacher gap 1.128  48.8 min
+  epoch 1 step 2500/4895 word loss 0.722 list loss 0.345  teacher gap 1.299  52.4 min
+  epoch 1 step 3000/4895 word loss 0.665 list loss 0.398  teacher gap 1.209  56.0 min
+  epoch 1 step 3500/4895 word loss 0.856 list loss 0.576  teacher gap 1.296  59.7 min
+  epoch 1 step 4000/4895 word loss 0.741 list loss 0.479  teacher gap 1.127  63.3 min
+  epoch 1 step 4500/4895 word loss 0.816 list loss 0.516  teacher gap 1.185  66.8 min
+epoch 1: word loss 0.786 list loss 0.455 scale 38.0 69.6 min | quick tune: known_random 0.899  known_alike 0.838  known_none_random 0.997  known_none_alike 0.642  hidden_random 0.860  hidden_alike 0.745  hidden_none_random 0.992  hidden_none_alike 0.479  speech_commands_random 0.980  speech_commands_none_random 0.870  noise_or_quiet 1.000
+  epoch 2 step 0/4895 word loss 0.693 list loss 0.428  teacher gap 1.236  69.8 min
+  epoch 2 step 500/4895 word loss 0.716 list loss 0.371  teacher gap 1.143  73.3 min
+  epoch 2 step 1000/4895 word loss 0.771 list loss 0.398  teacher gap 1.184  76.9 min
+  epoch 2 step 1500/4895 word loss 0.733 list loss 0.433  teacher gap 1.175  80.4 min
+  epoch 2 step 2000/4895 word loss 0.664 list loss 0.409  teacher gap 1.036  84.0 min
+  epoch 2 step 2500/4895 word loss 0.767 list loss 0.460  teacher gap 1.128  87.7 min
+  epoch 2 step 3000/4895 word loss 0.704 list loss 0.355  teacher gap 1.150  91.4 min
+  epoch 2 step 3500/4895 word loss 0.749 list loss 0.422  teacher gap 1.250  95.1 min
+  epoch 2 step 4000/4895 word loss 0.699 list loss 0.381  teacher gap 1.210  98.9 min
+  epoch 2 step 4500/4895 word loss 0.665 list loss 0.424  teacher gap 1.144  102.6 min
+epoch 2: word loss 0.740 list loss 0.432 scale 37.9 105.3 min | quick tune: known_random 0.901  known_alike 0.845  known_none_random 0.998  known_none_alike 0.654  hidden_random 0.857  hidden_alike 0.752  hidden_none_random 0.994  hidden_none_alike 0.512  speech_commands_random 0.985  speech_commands_none_random 0.877  noise_or_quiet 1.000
+  epoch 3 step 0/4895 word loss 0.742 list loss 0.360  teacher gap 1.085  105.5 min
+  epoch 3 step 500/4895 word loss 0.687 list loss 0.382  teacher gap 1.171  109.0 min
+  epoch 3 step 1000/4895 word loss 0.863 list loss 0.481  teacher gap 0.949  112.7 min
+  epoch 3 step 1500/4895 word loss 0.738 list loss 0.409  teacher gap 1.034  116.5 min
+  epoch 3 step 2000/4895 word loss 0.808 list loss 0.530  teacher gap 1.023  120.5 min
+  epoch 3 step 2500/4895 word loss 0.767 list loss 0.418  teacher gap 0.848  124.4 min
+  epoch 3 step 3000/4895 word loss 0.659 list loss 0.433  teacher gap 0.924  128.4 min
+  epoch 3 step 3500/4895 word loss 0.741 list loss 0.437  teacher gap 0.985  132.3 min
+  epoch 3 step 4000/4895 word loss 0.582 list loss 0.386  teacher gap 0.917  136.1 min
+  epoch 3 step 4500/4895 word loss 0.632 list loss 0.376  teacher gap 0.971  139.8 min
+epoch 3: word loss 0.703 list loss 0.413 scale 37.7 142.7 min | quick tune: known_random 0.903  known_alike 0.849  known_none_random 0.999  known_none_alike 0.670  hidden_random 0.860  hidden_alike 0.760  hidden_none_random 0.995  hidden_none_alike 0.529  speech_commands_random 0.983  speech_commands_none_random 0.876  noise_or_quiet 1.000
+  epoch 4 step 0/4895 word loss 0.631 list loss 0.410  teacher gap 0.899  142.9 min
+  epoch 4 step 500/4895 word loss 0.684 list loss 0.363  teacher gap 0.946  146.4 min
+  epoch 4 step 1000/4895 word loss 0.721 list loss 0.487  teacher gap 0.886  150.0 min
+  epoch 4 step 1500/4895 word loss 0.631 list loss 0.388  teacher gap 0.948  153.5 min
+  epoch 4 step 2000/4895 word loss 0.669 list loss 0.375  teacher gap 1.036  157.1 min
+  epoch 4 step 2500/4895 word loss 0.746 list loss 0.478  teacher gap 0.958  160.7 min
+  epoch 4 step 3000/4895 word loss 0.796 list loss 0.465  teacher gap 0.981  164.2 min
+  epoch 4 step 3500/4895 word loss 0.597 list loss 0.351  teacher gap 0.905  167.8 min
+  epoch 4 step 4000/4895 word loss 0.690 list loss 0.361  teacher gap 0.959  171.4 min
+  epoch 4 step 4500/4895 word loss 0.689 list loss 0.460  teacher gap 0.835  175.1 min
+epoch 4: word loss 0.674 list loss 0.399 scale 37.7 178.0 min | quick tune: known_random 0.897  known_alike 0.848  known_none_random 0.998  known_none_alike 0.693  hidden_random 0.851  hidden_alike 0.753  hidden_none_random 0.996  hidden_none_alike 0.552  speech_commands_random 0.983  speech_commands_none_random 0.877  noise_or_quiet 1.000
+  epoch 5 step 0/4895 word loss 0.737 list loss 0.426  teacher gap 0.944  178.2 min
+  epoch 5 step 500/4895 word loss 0.666 list loss 0.376  teacher gap 0.885  181.7 min
+  epoch 5 step 1000/4895 word loss 0.662 list loss 0.408  teacher gap 0.793  185.2 min
+  epoch 5 step 1500/4895 word loss 0.616 list loss 0.383  teacher gap 0.775  188.8 min
+  epoch 5 step 2000/4895 word loss 0.659 list loss 0.473  teacher gap 0.868  192.3 min
+  epoch 5 step 2500/4895 word loss 0.553 list loss 0.296  teacher gap 0.772  195.9 min
+  epoch 5 step 3000/4895 word loss 0.782 list loss 0.500  teacher gap 0.901  199.4 min
+  epoch 5 step 3500/4895 word loss 0.681 list loss 0.379  teacher gap 0.827  202.9 min
+  epoch 5 step 4000/4895 word loss 0.787 list loss 0.513  teacher gap 0.928  206.5 min
+  epoch 5 step 4500/4895 word loss 0.752 list loss 0.410  teacher gap 0.842  210.0 min
+epoch 5: word loss 0.657 list loss 0.390 scale 37.6 212.8 min | quick tune: known_random 0.897  known_alike 0.846  known_none_random 0.998  known_none_alike 0.686  hidden_random 0.856  hidden_alike 0.757  hidden_none_random 0.995  hidden_none_alike 0.545  speech_commands_random 0.985  speech_commands_none_random 0.877  noise_or_quiet 1.000
+done: 213.0 min
